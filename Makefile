@@ -1,4 +1,4 @@
-.PHONY: dev backend frontend test seed lint install tour-check chart-check migrate db-up db-down db-reset db-psql db-import openrouter-check refresh-symbols swing-install swing-login swing-collect swing-test
+.PHONY: dev dev-check backend frontend test seed lint install tour-check chart-check migrate db-up db-down db-reset db-psql db-import openrouter-check refresh-symbols swing-install swing-login swing-collect swing-test
 install:
 	cd backend && uv sync
 	cd frontend && npm install --no-audit --no-fund
@@ -7,7 +7,9 @@ backend:
 frontend:
 	cd frontend && npm run dev
 dev:
-	$(MAKE) -j2 backend frontend
+	node scripts/dev.cjs
+dev-check:
+	node scripts/dev-check.cjs
 test:
 	cd backend && uv run pytest -q
 	cd frontend && npx tsc --noEmit

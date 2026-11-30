@@ -5,7 +5,7 @@ Personal, educational stock **analysis** platform for NSE/BSE. Not investment ad
 ## Quick start (no API keys needed)
 ```bash
 make install
-make dev        # backend http://127.0.0.1:8000/docs, frontend http://127.0.0.1:3000
+make dev        # backend http://127.0.0.1:8000/docs, frontend http://127.0.0.1:3000 (each restarts on its own if it stops; Ctrl+C stops both)
 make seed       # optional: backfill 5y daily bars for the default watchlist
 make test
 ```

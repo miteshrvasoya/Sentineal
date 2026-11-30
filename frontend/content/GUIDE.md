@@ -33,7 +33,7 @@ All planned phases are now built. Deferred extras are listed in docs/PLAN.md (Pl
 
 ```bash
 make install     # backend (uv) + frontend (npm)
-make dev         # backend :8000 (docs at /docs), frontend :3000
+make dev         # backend :8000 (docs at /docs), frontend :3000; if one stops, only that one restarts (Ctrl+C stops both)
 make seed        # optional: 5y of daily prices + 90 days of news for the default stocks
 make test        # 400+ backend tests, frontend type-check
 ```
