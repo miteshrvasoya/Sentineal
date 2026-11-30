@@ -1,5 +1,5 @@
 """ORM tables. Timestamps are UTC epoch seconds (ints)."""
-from sqlalchemy import BigInteger, Float, Integer, String, Text
+from sqlalchemy import BigInteger, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.data.db import Base
@@ -202,3 +202,65 @@ class BrokerHolding(Base):
     avg_price: Mapped[float] = mapped_column(Float)
     ltp: Mapped[float | None] = mapped_column(Float, nullable=True)         # broker's last traded price at sync time
     synced_at: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+# ---------------- Phase 13: swing-trading signals ----------------
+
+class SignalAuthor(Base):
+    __tablename__ = "signal_authors"
+    __table_args__ = (UniqueConstraint("platform", "handle", name="uq_signal_author"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    platform: Mapped[str] = mapped_column(String(12), default="x")
+    handle: Mapped[str] = mapped_column(String(40))
+    display_name: Mapped[str] = mapped_column(String(80), default="")
+    tracked: Mapped[int] = mapped_column(Integer, default=1)
+    added_at: Mapped[int] = mapped_column(BigInteger, default=0)
+    notes: Mapped[str] = mapped_column(Text, default="")
+
+
+class Signal(Base):
+    """One captured post. `posted_at` and `collected_at` are kept apart on purpose: a post captured long after it was written
+    cannot prove skill (you may have saved only the winners)."""
+    __tablename__ = "signals"
+    __table_args__ = (UniqueConstraint("platform", "post_id", name="uq_signal_post"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    platform: Mapped[str] = mapped_column(String(12), default="x")
+    post_id: Mapped[str] = mapped_column(String(40))
+    author_id: Mapped[int] = mapped_column(Integer, ForeignKey("signal_authors.id"), index=True)
+    posted_at: Mapped[int] = mapped_column(BigInteger, index=True)          # UTC epoch seconds
+    collected_at: Mapped[int] = mapped_column(BigInteger, default=0)
+    url: Mapped[str] = mapped_column(Text, default="")
+    text: Mapped[str] = mapped_column(Text, default="")
+    text_hash: Mapped[str] = mapped_column(String(16), index=True)
+    kind: Mapped[str] = mapped_column(String(12), default="other")            # call | recap | question | news | promo | other
+    retrospective: Mapped[int] = mapped_column(Integer, default=0)
+    has_image: Mapped[int] = mapped_column(Integer, default=0)
+    is_repost: Mapped[int] = mapped_column(Integer, default=0)
+    source: Mapped[str] = mapped_column(String(16), default="paste")          # extension | browser | paste | csv | news
+    flags: Mapped[str] = mapped_column(Text, default="[]")
+
+
+class SignalCall(Base):
+    __tablename__ = "signal_calls"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    signal_id: Mapped[int] = mapped_column(Integer, ForeignKey("signals.id"), index=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    direction: Mapped[str] = mapped_column(String(8), default="neutral")      # bull | bear | neutral
+    entry_lo: Mapped[float | None] = mapped_column(Float, nullable=True)
+    entry_hi: Mapped[float | None] = mapped_column(Float, nullable=True)
+    target: Mapped[float | None] = mapped_column(Float, nullable=True)
+    target2: Mapped[float | None] = mapped_column(Float, nullable=True)
+    stop: Mapped[float | None] = mapped_column(Float, nullable=True)
+    horizon_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    extractor: Mapped[str] = mapped_column(String(24), default="rules.v1")
+    flags: Mapped[str] = mapped_column(Text, default="[]")
+
+
+class CallOutcome(Base):
+    """What the price did after a call. Derived data: safe to delete and recompute."""
+    __tablename__ = "call_outcomes"
+    call_id: Mapped[int] = mapped_column(Integer, ForeignKey("signal_calls.id"), primary_key=True)
+    computed_at: Mapped[int] = mapped_column(BigInteger, default=0)
+    status: Mapped[str] = mapped_column(String(16), default="ok")             # ok | no_prices | unfillable | not_filled | too_recent
+    payload: Mapped[str] = mapped_column(Text, default="{}")

@@ -1,0 +1,57 @@
+{"text": "Buy $TCS @ 3450-3470, SL 3400, TGT 3550/3620. Swing 1-2 weeks", "kind": "call", "calls": [{"symbol": "TCS", "direction": "bull", "entry_lo": 3450, "entry_hi": 3470, "target": 3550, "stop": 3400}]}
+{"text": "#INFY breakout above 1560 target 1650 stop loss 1520", "kind": "call", "calls": [{"symbol": "INFY", "direction": "bull", "entry_lo": 1560, "entry_hi": 1560, "target": 1650, "stop": 1520}]}
+{"text": "$HDFCBANK looks bullish here. Buy near 1650, tgt 1750, sl 1620", "kind": "call", "calls": [{"symbol": "HDFCBANK", "direction": "bull", "entry_lo": 1650, "entry_hi": 1650, "target": 1750, "stop": 1620}]}
+{"text": "Swing idea: $SBIN buy above 820 SL 800 TGT 870", "kind": "call", "calls": [{"symbol": "SBIN", "direction": "bull", "entry_lo": 820, "entry_hi": 820, "target": 870, "stop": 800}]}
+{"text": "Short $PAYTM below 780, SL 810, target 720", "kind": "call", "calls": [{"symbol": "PAYTM", "direction": "bear", "entry_lo": 780, "entry_hi": 780, "target": 720, "stop": 810}]}
+{"text": "$RELIANCE breakdown below 2850. Sell, tgt 2750 stoploss 2900", "kind": "call", "calls": [{"symbol": "RELIANCE", "direction": "bear", "entry_lo": 2850, "entry_hi": 2850, "target": 2750, "stop": 2900}]}
+{"text": "Accumulate $ITC near 465-470. Target 520. SL 450. 2-3 weeks", "kind": "call", "calls": [{"symbol": "ITC", "direction": "bull", "entry_lo": 465, "entry_hi": 470, "target": 520, "stop": 450}]}
+{"text": "BTST: $TATAMOTORS buy at 970 sl 955 tgt 1000", "kind": "call", "calls": [{"symbol": "TATAMOTORS", "direction": "bull", "entry_lo": 970, "entry_hi": 970, "target": 1000, "stop": 955}]}
+{"text": "$IRCTC bullish setup, CMP 880, target 940", "kind": "call", "calls": [{"symbol": "IRCTC", "direction": "bull", "entry_lo": 880, "entry_hi": 880, "target": 940, "stop": null}]}
+{"text": "#SUZLON buy above 62, stoploss 58, tgt 70/75", "kind": "call", "calls": [{"symbol": "SUZLON", "direction": "bull", "entry_lo": 62, "entry_hi": 62, "target": 70, "stop": 58}]}
+{"text": "1) TCS buy 3450 sl 3400 tgt 3550\n2) INFY sell 1500 sl 1550 tgt 1450", "kind": "call", "calls": [{"symbol": "TCS", "direction": "bull", "entry_lo": 3450, "entry_hi": 3450, "target": 3550, "stop": 3400}, {"symbol": "INFY", "direction": "bear", "entry_lo": 1500, "entry_hi": 1500, "target": 1450, "stop": 1550}]}
+{"text": "Watchlist for swing: $BHEL buy 285 tgt 310 sl 275, $NTPC buy 360 tgt 385 sl 350", "kind": "call", "calls": [{"symbol": "BHEL", "direction": "bull", "entry_lo": 285, "entry_hi": 285, "target": 310, "stop": 275}, {"symbol": "NTPC", "direction": "bull", "entry_lo": 360, "entry_hi": 360, "target": 385, "stop": 350}]}
+{"text": "Avoid $ZOMATO for now, weak chart", "kind": "call", "calls": [{"symbol": "ETERNAL", "direction": "bear", "entry_lo": null, "entry_hi": null, "target": null, "stop": null}]}
+{"text": "Don't buy $YESBANK here", "kind": "call", "calls": [{"symbol": "YESBANK", "direction": "bear", "entry_lo": null, "entry_hi": null, "target": null, "stop": null}]}
+{"text": "Reliance Industries bullish, accumulate near 2900, tgt 3100 sl 2850", "kind": "call", "calls": [{"symbol": "RELIANCE", "direction": "bull", "entry_lo": 2900, "entry_hi": 2900, "target": 3100, "stop": 2850}]}
+{"text": "Tata Steel breakout above 160 target 175 sl 153", "kind": "call", "calls": [{"symbol": "TATASTEEL", "direction": "bull", "entry_lo": 160, "entry_hi": 160, "target": 175, "stop": 153}]}
+{"text": "$ADANIPORTS buy 1350-1370 tgt 1450 sl 1320 positional", "kind": "call", "calls": [{"symbol": "ADANIPORTS", "direction": "bull", "entry_lo": 1350, "entry_hi": 1370, "target": 1450, "stop": 1320}]}
+{"text": "NSE:KPITTECH long above 1520, sl 1480, target 1600", "kind": "call", "calls": [{"symbol": "KPITTECH", "direction": "bull", "entry_lo": 1520, "entry_hi": 1520, "target": 1600, "stop": 1480}]}
+{"text": "$VEDL sell near 440 sl 452 tgt 420 for 1 week", "kind": "call", "calls": [{"symbol": "VEDL", "direction": "bear", "entry_lo": 440, "entry_hi": 440, "target": 420, "stop": 452}]}
+{"text": "Strong bounce expected in #DELHIVERY, entry 400, target 440, stop 388", "kind": "call", "calls": [{"symbol": "DELHIVERY", "direction": "bull", "entry_lo": 400, "entry_hi": 400, "target": 440, "stop": 388}]}
+{"text": "Booked profit in $SBIN, target achieved +12%. Told you at 700", "kind": "recap", "calls": []}
+{"text": "$TCS hit target 3550 as I said. Congrats to everyone who followed", "kind": "recap", "calls": []}
+{"text": "SL triggered in $INFY, small loss. Will wait for next setup", "kind": "recap", "calls": []}
+{"text": "All targets achieved in $BHEL, up 9% from my call", "kind": "recap", "calls": []}
+{"text": "Called $PNB at 95, now 112. Profit booked", "kind": "recap", "calls": []}
+{"text": "Thoughts on $TCS?", "kind": "question", "calls": []}
+{"text": "Anyone holding $SUZLON? Should I average?", "kind": "question", "calls": []}
+{"text": "What do you think about Tata Motors at this level?", "kind": "question", "calls": []}
+{"text": "Join my telegram for free tips, $TCS next target 4000", "kind": "promo", "calls": []}
+{"text": "DM for premium calls. $INFY buy 1500 tgt 1600", "kind": "promo", "calls": []}
+{"text": "Open a demat with my referral link and get free stock picks", "kind": "promo", "calls": []}
+{"text": "Sponsored: learn swing trading in our course, $RELIANCE chart explained", "kind": "promo", "calls": []}
+{"text": "Nifty 50 buy 24500 CE target 200 sl 120", "kind": "other", "calls": []}
+{"text": "BankNifty short below 52000 target 51500", "kind": "other", "calls": []}
+{"text": "Sensex looks weak today", "kind": "other", "calls": []}
+{"text": "Market opens flat, FIIs sold 2000 crore yesterday", "kind": "other", "calls": []}
+{"text": "Good morning traders! Have a profitable day", "kind": "other", "calls": []}
+{"text": "LT is a good company with strong order book", "kind": "other", "calls": []}
+{"text": "Oil prices rise again, crude above 90", "kind": "other", "calls": []}
+{"text": "Q2 results of $TCS next week, expecting steady numbers", "kind": "other", "calls": []}
+{"text": "RBI keeps repo rate unchanged", "kind": "other", "calls": []}
+{"text": "Just bought a new phone", "kind": "other", "calls": []}
+{"text": "ONE should always use stop loss", "kind": "other", "calls": []}
+{"text": "I love this idea, going all in!", "kind": "other", "calls": []}
+{"text": "$WIPRO weak, sell below 480 target 450 sl 495", "kind": "call", "calls": [{"symbol": "WIPRO", "direction": "bear", "entry_lo": 480, "entry_hi": 480, "target": 450, "stop": 495}]}
+{"text": "$AXISBANK buy 1180-1190 SL 1150 TGT 1250/1290", "kind": "call", "calls": [{"symbol": "AXISBANK", "direction": "bull", "entry_lo": 1180, "entry_hi": 1190, "target": 1250, "stop": 1150}]}
+{"text": "#HINDALCO buy above 640 stop 625 target 680", "kind": "call", "calls": [{"symbol": "HINDALCO", "direction": "bull", "entry_lo": 640, "entry_hi": 640, "target": 680, "stop": 625}]}
+{"text": "$CIPLA strong momentum, buy on dips near 1480, target 1560 sl 1450", "kind": "call", "calls": [{"symbol": "CIPLA", "direction": "bull", "entry_lo": 1480, "entry_hi": 1480, "target": 1560, "stop": 1450}]}
+{"text": "Swing trade: $TITAN long, entry 3400-3420, sl 3330, tgt 3550", "kind": "call", "calls": [{"symbol": "TITAN", "direction": "bull", "entry_lo": 3400, "entry_hi": 3420, "target": 3550, "stop": 3330}]}
+{"text": "$BAJFINANCE short below 7000 sl 7100 tgt 6800", "kind": "call", "calls": [{"symbol": "BAJFINANCE", "direction": "bear", "entry_lo": 7000, "entry_hi": 7000, "target": 6800, "stop": 7100}]}
+{"text": "Zomato looks bullish, buy 245 target 270 sl 238", "kind": "call", "calls": [{"symbol": "ETERNAL", "direction": "bull", "entry_lo": 245, "entry_hi": 245, "target": 270, "stop": 238}]}
+{"text": "$SJVN accumulate 118-122, tgt 140, sl 110, 3-4 weeks", "kind": "call", "calls": [{"symbol": "SJVN", "direction": "bull", "entry_lo": 118, "entry_hi": 122, "target": 140, "stop": 110}]}
+{"text": "Buy $IDEA at 14, target 17, sl 13 swing", "kind": "call", "calls": [{"symbol": "IDEA", "direction": "bull", "entry_lo": 14, "entry_hi": 14, "target": 17, "stop": 13}]}
+{"text": "#IRFC breakout, buy above 168, SL 160, TGT 185", "kind": "call", "calls": [{"symbol": "IRFC", "direction": "bull", "entry_lo": 168, "entry_hi": 168, "target": 185, "stop": 160}]}
+{"text": "$ONGC weak chart, avoid", "kind": "call", "calls": [{"symbol": "ONGC", "direction": "bear", "entry_lo": null, "entry_hi": null, "target": null, "stop": null}]}
+{"text": "$COALINDIA buy 465 tgt 495 sl 455 intraday", "kind": "call", "calls": [{"symbol": "COALINDIA", "direction": "bull", "entry_lo": 465, "entry_hi": 465, "target": 495, "stop": 455}]}
+{"text": "Bought $TCS at 3400 today long term holding", "kind": "other", "calls": []}
