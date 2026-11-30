@@ -14,3 +14,8 @@ node_modules/
 frontend/tsconfig.tsbuildinfo
 *.db-shm
 *.db-wal
+
+# swing collector: browser session cookies and state (treat the profile like a password)
+data/browser-profile/
+data/swing_state.json
+tools/swing-collector/node_modules/

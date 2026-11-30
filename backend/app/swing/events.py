@@ -105,7 +105,7 @@ def outcome(call: dict[str, Any], posted_at: int, df: pd.DataFrame | None, bench
     o, h, lo, c, v = (df[k].to_numpy(float) for k in ("open", "high", "low", "close", "volume"))
     n = len(df)
     entry = float(o[e])
-    res.update(entry_date=str(df.index[e].date()), entry_px=round(entry, 4), last_bar=str(df.index[-1].date()))
+    res.update(entry_date=str(df.index[e].date()), entry_px=round(entry, 4), last_bar=str(df.index[-1].date()), last_close=round(float(c[-1]), 4), sessions_since_entry=int(n - e))
     prev = float(c[e - 1])
     gap = entry / prev - 1
     if h[e] == lo[e] and abs(gap) >= CIRCUIT_GAP and ((s > 0 and gap > 0) or (s < 0 and gap < 0)):

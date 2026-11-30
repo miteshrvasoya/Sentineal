@@ -228,6 +228,22 @@ def default_jobs(db_factory: Callable) -> list[JobSpec]:  # type: ignore[type-ar
                 res["data"] = await refresh_holding_data(db, holding_symbols(db), get_router(), get_fund_provider())
         return res
 
+    async def swing_collect() -> dict:
+        from app.deps import get_router
+        from app.swing import collector as col
+        from app.swing import service as svc
+        with db_factory() as db:
+            out = await col.run_collect(db)
+            if out.get("calls"):
+                out.update(await svc.after_ingest(db, get_router()))
+        return out
+
+    async def swing_outcomes() -> dict:
+        from app.deps import get_router
+        from app.swing import service as svc
+        with db_factory() as db:
+            return await svc.after_ingest(db, get_router())
+
     async def daily_briefing() -> dict:
         from app.deps import get_llm_router
         from app.llm.tasks.assistant import BRIEFING, briefing_pack, make_briefing
@@ -246,6 +262,9 @@ def default_jobs(db_factory: Callable) -> list[JobSpec]:  # type: ignore[type-ar
         JobSpec("ingest_news", "Fetch news", "Pull the last 3 days of news for each watchlist stock and score it locally.", "every:180", ingest_news),
         JobSpec("enrich_news", "AI-enrich news", "Classify new articles with the LLM (skipped without a provider; respects the daily budget).", "every:360", enrich_news),
         JobSpec("sync_holdings", "Sync my Angel One holdings", "Read your holdings from Angel One (read-only), then refresh prices for them. Skipped until Angel One is connected.", "every:120", sync_holdings),
+        JobSpec("swing_collect", "Collect swing calls (logged-in browser)", "Read your private X List with the logged-in browser collector, politely (stops and backs off on any block).", "every:30", swing_collect,
+                enabled=bool(s.swing_list_url)),
+        JobSpec("swing_outcomes", "Score swing calls", "Fetch prices for called stocks and measure what happened after each call.", "after_close", swing_outcomes),
         JobSpec("daily_briefing", "Daily briefing", "Write the AI market briefing from the day's computed facts (skipped without an LLM provider).", "after_close", daily_briefing),
         JobSpec("retrain_models", "Retrain models", "Re-run the chosen models and their walk-forward test on each watchlist stock; adds a registry version.", "after_close",
                 retrain_models, enabled=s.scheduler_retrain),

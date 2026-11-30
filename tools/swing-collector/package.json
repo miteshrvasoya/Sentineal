@@ -1,0 +1,7 @@
+{
+  "name": "quantlens-swing-collector",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Read-only logged-in browser collector for X lists. See docs/SWING_PLAN.md section 2a.",
+  "dependencies": { "playwright": "^1.50.0" }
+}

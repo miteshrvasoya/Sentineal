@@ -1,0 +1,146 @@
+"""Runs the logged-in browser collector (tools/swing-collector) politely and records what happened.
+
+Safety rules enforced here, in one place (tested):
+  * one run per 30 minutes during market hours, one per 3 hours otherwise, and at most 24 runs a day;
+  * after ANY block (login wall, rate limit, challenge, error page, no posts) it stops, and waits 30, 60, 120, 240, then 480 minutes;
+  * it never retries harder, never tries to get around a block, and never runs while blocked, not even when asked by hand.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import shutil
+from collections.abc import Awaitable, Callable
+from datetime import datetime, timedelta
+from typing import Any
+
+from app.config import ROOT, get_settings
+from app.data import calendar as cal
+
+STATE = ROOT / "data" / "swing_state.json"
+PROFILE = ROOT / "data" / "browser-profile"
+TOOL = ROOT / "tools" / "swing-collector"
+MARKET_GAP = timedelta(minutes=30)
+OFF_GAP = timedelta(hours=3)
+DAILY_CAP = 24
+BACKOFF_MIN = [30, 60, 120, 240, 480]
+RUN_TIMEOUT = 240
+Runner = Callable[[list[str]], Awaitable[dict[str, Any]]]
+
+
+def load_state() -> dict[str, Any]:
+    try:
+        return json.loads(STATE.read_text())
+    except (OSError, ValueError):
+        return {"blocked_until": None, "consecutive_blocks": 0, "last_run": None, "last_result": None, "runs": {}, "needs_login": False}
+
+
+def save_state(st: dict[str, Any]) -> None:
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps(st))
+
+
+def in_market_hours(now: datetime) -> bool:
+    ist = now.astimezone(cal.IST)
+    return cal.is_trading_day(ist.date()) and ist.replace(hour=9, minute=0, second=0, microsecond=0) <= ist <= ist.replace(hour=16, minute=30, second=0, microsecond=0)
+
+
+def allowed(now: datetime, st: dict[str, Any]) -> tuple[bool, str]:
+    if st.get("blocked_until") and now.timestamp() < st["blocked_until"]:
+        mins = int((st["blocked_until"] - now.timestamp()) / 60) + 1
+        return False, f"Paused after the last block ({st.get('last_result', {}).get('reason', 'blocked')}); next try in about {mins} minutes."
+    today = now.astimezone(cal.IST).date().isoformat()
+    if st.get("runs", {}).get(today, 0) >= DAILY_CAP:
+        return False, f"Daily limit of {DAILY_CAP} runs reached."
+    last = st.get("last_run")
+    if last:
+        gap = MARKET_GAP if in_market_hours(now) else OFF_GAP
+        if now.timestamp() - last < gap.total_seconds():
+            return False, f"Too soon: runs are at least {int(gap.total_seconds() // 60)} minutes apart."
+    return True, ""
+
+
+def installed() -> dict[str, Any]:
+    marker = PROFILE / ".ql-login"
+    return {"node": bool(shutil.which("node")), "playwright": (TOOL / "node_modules" / "playwright").exists(), "profile": PROFILE.exists(),
+            "login_marker": marker.read_text().strip() if marker.exists() else None}
+
+
+def status(now: datetime | None = None) -> dict[str, Any]:
+    now = now or datetime.now(cal.IST)
+    st = load_state()
+    s = get_settings()
+    ok, why = allowed(now, st)
+    ins = installed()
+    ready = ins["node"] and ins["playwright"] and bool(ins["login_marker"]) and bool(s.swing_list_url)
+    return {**ins, "list_url_set": bool(s.swing_list_url), "headless": s.swing_headless, "max_posts": s.swing_max_posts, "ready": ready, "allowed_now": ok and ready, "pause_reason": why,
+            "blocked_until": st.get("blocked_until"), "consecutive_blocks": st.get("consecutive_blocks", 0), "needs_login": st.get("needs_login", False),
+            "last_run": st.get("last_run"), "last_result": st.get("last_result"), "runs_today": st.get("runs", {}).get(now.astimezone(cal.IST).date().isoformat(), 0)}
+
+
+def forget_session() -> None:
+    shutil.rmtree(PROFILE, ignore_errors=True)
+    save_state({"blocked_until": None, "consecutive_blocks": 0, "last_run": None, "last_result": None, "runs": {}, "needs_login": False})
+
+
+def command(mode: str, url: str = "", max_posts: int = 150, headless: bool = False, chrome: str = "") -> list[str]:
+    args = ["node", str(TOOL / "collector.cjs"), mode, "--profile", str(PROFILE)]
+    if mode == "collect":
+        args += ["--url", url, "--max", str(max_posts)]
+        if headless:
+            args.append("--headless")
+    if chrome:
+        args += ["--chrome", chrome]
+    return args
+
+
+async def default_runner(args: list[str]) -> dict[str, Any]:
+    try:
+        p = await asyncio.create_subprocess_exec(*args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, cwd=str(TOOL))
+        out, err = await asyncio.wait_for(p.communicate(), RUN_TIMEOUT)
+    except FileNotFoundError:
+        return {"ok": False, "error": "node_missing", "detail": "Node.js is not installed"}
+    except TimeoutError:
+        return {"ok": False, "blocked": True, "reason": "timeout", "posts": []}
+    lines = [x for x in out.decode(errors="replace").splitlines() if x.strip()]
+    try:
+        return json.loads(lines[-1])
+    except (IndexError, ValueError):
+        return {"ok": False, "error": "crashed", "detail": err.decode(errors="replace")[-300:]}
+
+
+async def run_collect(db, now: datetime | None = None, runner: Runner | None = None, force_interval: bool = False) -> dict[str, Any]:  # type: ignore[no-untyped-def]
+    """One polite collection. Returns a summary; never raises for expected situations."""
+    from app.swing import ingest as ing
+    now = now or datetime.now(cal.IST)
+    s = get_settings()
+    st = load_state()
+    if not s.swing_list_url:
+        return {"ok": False, "skipped": True, "message": "Set SWING_LIST_URL in .env to your private X List address first."}
+    ins = installed()
+    if not ins["login_marker"]:
+        return {"ok": False, "skipped": True, "message": "Not logged in yet. Run `make swing-login` and log in with your secondary account."}
+    ok, why = allowed(now, {**st, "last_run": None} if force_interval else st)
+    if not ok:
+        return {"ok": False, "skipped": True, "message": why}
+    res = await (runner or default_runner)(command("collect", s.swing_list_url, s.swing_max_posts, s.swing_headless, s.swing_chrome_path))
+    if res.get("error") in ("playwright_missing", "node_missing"):
+        return {"ok": False, "skipped": True, "message": "The collector is not installed. Run `make swing-install`."}
+    today = now.astimezone(cal.IST).date().isoformat()
+    st["runs"] = {today: st.get("runs", {}).get(today, 0) + 1}
+    st["last_run"] = now.timestamp()
+    summary: dict[str, Any] = {"ok": bool(res.get("ok")), "posts_seen": res.get("seen", 0), "blocked": bool(res.get("blocked")), "reason": res.get("reason"), "duration_ms": res.get("duration_ms")}
+    if res.get("blocked") or not res.get("ok"):
+        n = st.get("consecutive_blocks", 0) + 1
+        st["consecutive_blocks"] = n
+        wait = BACKOFF_MIN[min(n - 1, len(BACKOFF_MIN) - 1)]
+        st["blocked_until"] = (now + timedelta(minutes=wait)).timestamp()
+        st["needs_login"] = res.get("reason") in ("login_required", "challenge")
+        summary["message"] = f"Stopped: {res.get('reason') or res.get('error') or 'blocked'}. Pausing for {wait} minutes." + (" Log in again with `make swing-login`." if st["needs_login"] else "")
+        summary["paused_minutes"] = wait
+    else:
+        st["consecutive_blocks"], st["blocked_until"], st["needs_login"] = 0, None, False
+        summary.update(ing.ingest(db, res.get("posts", []), "browser", int(now.timestamp())))
+    st["last_result"] = {k: summary.get(k) for k in ("ok", "reason", "posts_seen", "new", "duplicate", "calls", "message", "paused_minutes")} | {"at": now.timestamp()}
+    save_state(st)
+    return summary

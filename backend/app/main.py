@@ -20,6 +20,7 @@ from app.api.routes_news import router as news_router
 from app.api.routes_portfolio import router as portfolio_router
 from app.api.routes_scheduler import router as scheduler_router
 from app.api.routes_screener import router as screener_router
+from app.api.routes_swing import router as swing_router
 from app.config import get_settings
 from app.data import db
 
@@ -66,6 +67,7 @@ def create_app() -> FastAPI:
     app.include_router(portfolio_router)
     app.include_router(discover_router)
     app.include_router(broker_router)
+    app.include_router(swing_router)
     return app
 
 

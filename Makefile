@@ -1,4 +1,4 @@
-.PHONY: dev backend frontend test seed lint install tour-check chart-check migrate db-up db-down db-reset db-psql db-import openrouter-check refresh-symbols
+.PHONY: dev backend frontend test seed lint install tour-check chart-check migrate db-up db-down db-reset db-psql db-import openrouter-check refresh-symbols swing-install swing-login swing-collect swing-test
 install:
 	cd backend && uv sync
 	cd frontend && npm install --no-audit --no-fund
@@ -43,3 +43,13 @@ refresh-symbols:
 
 chart-check:
 	cd frontend && node e2e/chart-check.cjs
+
+# ---- swing module: logged-in browser collector (read-only; see docs/SWING_PLAN.md) ----
+swing-install:
+	cd tools/swing-collector && npm install --no-audit --no-fund
+swing-login:
+	cd tools/swing-collector && node collector.cjs login --profile ../../data/browser-profile
+swing-collect:
+	curl -s -X POST http://127.0.0.1:8000/swing/collector/run
+swing-test:
+	cd backend && uv run pytest tests/test_swing_extract_ingest.py tests/test_swing_events_stats.py tests/test_swing_api.py tests/test_swing_collector.py -q

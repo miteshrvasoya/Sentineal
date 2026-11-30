@@ -66,10 +66,10 @@ def normalize(raw: dict[str, Any], source: str, now: int) -> dict[str, Any]:
             "text_hash": th, "url": str(raw.get("url", ""))[:300], "has_image": bool(raw.get("has_image")), "is_repost": bool(raw.get("is_repost")), "source": source}
 
 
-def _author(db: Session, platform: str, handle: str, name: str, now: int) -> SignalAuthor:
+def _author(db: Session, platform: str, handle: str, name: str, now: int, tracked: int = 1) -> SignalAuthor:
     a = db.scalar(select(SignalAuthor).where(SignalAuthor.platform == platform, SignalAuthor.handle == handle))
     if a is None:
-        a = SignalAuthor(platform=platform, handle=handle, display_name=name, tracked=1, added_at=now)
+        a = SignalAuthor(platform=platform, handle=handle, display_name=name, tracked=tracked, added_at=now)
         db.add(a)
         db.flush()
     elif name and not a.display_name:
@@ -101,7 +101,7 @@ def ingest(db: Session, items: list[dict[str, Any]], source: str = "paste", now:
         if db.scalar(select(Signal.id).where(Signal.platform == n["platform"], Signal.post_id == n["post_id"])):
             out["duplicate"] += 1
             continue
-        a = _author(db, n["platform"], n["handle"], n["display_name"], now)
+        a = _author(db, n["platform"], n["handle"], n["display_name"], now, tracked=0 if n["is_repost"] else 1)      # someone merely reposted is not an account you follow
         dup = db.scalar(select(Signal.id).where(Signal.author_id == a.id, Signal.text_hash == n["text_hash"], Signal.posted_at >= n["posted_at"] - 86400,
                                                 Signal.posted_at <= n["posted_at"] + 86400))
         if dup or seen_hash.get((a.handle, n["text_hash"])) is not None and abs(seen_hash[(a.handle, n["text_hash"])] - n["posted_at"]) <= 86400:

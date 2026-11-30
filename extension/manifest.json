@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "QuantLens swing capture",
+  "version": "1.0.0",
+  "description": "Sends the posts you are looking on X to your own QuantLens app on this computer. Read-only; it never clicks, posts or follows.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://x.com/*", "https://twitter.com/*", "http://127.0.0.1:8000/*", "http://localhost:8000/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://x.com/*", "https://twitter.com/*"], "js": ["extractor.js", "content.js"], "run_at": "document_idle" }
+  ],
+  "action": { "default_title": "QuantLens swing capture", "default_popup": "popup.html" }
+}

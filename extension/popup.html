@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  body { font: 13px system-ui, sans-serif; width: 300px; margin: 10px; color: #0f172a; }
+  label { display: block; margin: 8px 0 2px; font-weight: 600; }
+  input[type=text], input[type=password], textarea { width: 100%; box-sizing: border-box; padding: 4px; }
+  .on { color: #15803d; font-weight: 700 } .off { color: #b45309; font-weight: 700 } .err { color: #b91c1c } small { color: #475569 }
+</style>
+<h3 style="margin:0 0 4px">QuantLens swing capture</h3>
+<small>Read-only. It reads the posts you scroll past on X and sends them to your own app. Nothing leaves your computer.</small>
+<p><label><input type="checkbox" id="enabled"> Capture is <span id="state" class="off">OFF</span></label></p>
+<label for="only">Only these accounts (optional, comma separated)</label>
+<textarea id="only" rows="2" placeholder="alice, bob  (blank = every post on the page)"></textarea>
+<label for="api">QuantLens address</label>
+<input type="text" id="api" value="http://127.0.0.1:8000">
+<label for="token">Secret (only if you set SWING_INGEST_TOKEN)</label>
+<input type="password" id="token">
+<p id="stats"><small></small></p>
+<p id="err" class="err"></p>
+<script src="popup.js"></script>
