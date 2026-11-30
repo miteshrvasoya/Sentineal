@@ -15,6 +15,7 @@ INDEX_MAP = {
     "BANKNIFTY": "^NSEBANK",
     "INDIA VIX": "^INDIAVIX",
     "SENSEX": "^BSESN",
+    "NIFTY SMALLCAP 100": "^CNXSC",
 }
 YF_INTERVAL = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "60m", "1d": "1d"}
 # Yahoo's hard lookback limits for intraday data (days).
