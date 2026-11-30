@@ -30,7 +30,22 @@ const NOTE = "Appears after you run a screen.";
 
 const RAW_TOURS: TourDef[] = [
   {
-    id: "phase-12", phase: "Phase 12", title: "Angel One, your stocks everywhere, and the interactive chart", isNew: true, simple: true,
+    id: "phase-13", phase: "Phase 13", title: "Swing calls: did the price follow the post?", isNew: true, advanced: false,
+    blurb: "Capture stock calls posted on X, then check fairly what the price did afterwards, account by account.",
+    steps: [
+      { title: "Calls from social media, tested", body: "Many accounts post swing calls: a stock, a direction, and an entry, target and stop. This module captures them, then measures what the price did after each one and whether the account has shown any real skill.\n\nIt gives evidence, never advice. The most common honest result is 'no demonstrated edge', and that is useful to know." },
+      { route: "/swing", target: "swing-summary", title: "The big picture", body: "How many posts and calls were captured and scored, and one plain sentence for all tracked accounts together: the average call versus what the same stocks did on random days. If the crowd of callers has no edge, following the crowd has no edge." },
+      { route: "/swing", target: "swing-accounts", title: "Accounts, judged sceptically", body: "Each account's independent calls, its average result above random days with a 90% range, and its win rate against the random-days win rate. Small samples are pulled toward zero and shown as 'insufficient sample'. A verdict needs 30 independent calls and survives correction for tracking many accounts at once." },
+      { route: "/swing", target: "swing-feed", title: "Every call and what happened", body: "Each call with the entry the app assumed (the next market open), where the price is now, how many sessions have passed, and whether the target or stop traded first. Tags show calls that are left out of the statistics: late captures, illiquid stocks, suspected pumps, options and intraday calls." },
+      { route: "/swing", target: "swing-ext", title: "Capture 1: the Chrome extension", body: "The safest free way to capture X. You scroll your private List as usual, and the extension reads the posts on screen and sends them to your own app. Nothing logs in for you. Live captures count as prospective evidence." },
+      { route: "/swing", target: "swing-browser", title: "Capture 2: the logged-in browser", body: "Optional and riskier. A separate Chrome window with your secondary account's login reads one private List on a schedule. X's terms forbid automation, so the account can be limited or suspended. It reads only, moves at a human pace, and stops at the first sign of a block." },
+      { route: "/swing", target: "swing-paste", title: "Capture 3: paste", body: "Paste a CSV, JSON, or a single post. Good for trying the module, or for importing a few older posts (they are marked retrospective and cannot prove skill)." },
+      { route: "/swing", target: "swing-how", title: "How a call is judged", body: "Next-open entry, returns after 1 to 20 sessions, best and worst points, target and stop first touch, comparison with the same stock on random days, clustering of repeated calls, correction for luck, and exclusion of small-cap traps. Worth reading once." },
+      { title: "That is Phase 13", body: "Capture for a few weeks before judging anyone: results need dozens of independent calls. Remember that many people who post calls are not SEBI-registered, that small stocks can be pumped, and that nothing here is advice." },
+    ],
+  },
+  {
+    id: "phase-12", phase: "Phase 12", title: "Angel One, your stocks everywhere, and the interactive chart", simple: true,
     blurb: "Import your holdings from Angel One (read-only), see every screen include the stocks you own, and explore prices with a chart you can hover, drag and zoom.",
     steps: [
       { title: "Your own stocks, in everything", body: "Three upgrades. You can connect Angel One so your holdings import themselves. Every calculation now includes the stocks you own, not just the ones you search for. And the price chart is interactive.\n\nThe Angel One connection is read-only: the app has no code that can place an order." },

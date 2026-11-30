@@ -127,3 +127,7 @@ Endpoints: `POST /ai/analyst/{symbol}`, `POST /ai/explain-model/{symbol}`, `POST
 ## Phase 12: Angel One holdings, owned stocks everywhere, interactive chart (`app/broker.py`, `app/providers/angelone.py`, `components/InteractiveChart.tsx`)
 
 `GET /broker/angelone/status`, `POST /broker/angelone/sync`, `POST /broker/angelone/adopt`, `GET /discover/holdings`; `tracked_symbols` / `holding_symbols` in `app/portfolio.py`; `sync_holdings` scheduler job; chat tool `my_portfolio`; `owned` flags on watchlist summary and ideas. Migration 0003 adds `broker_holdings`. `make chart-check` drives the interactive chart in a browser.
+
+## Phase 13: swing calls (`app/swing/`, `extension/`, `tools/swing-collector/`)
+
+`POST /swing/ingest`, `GET /swing/overview|feed|author/{handle}|stock/{symbol}|mine`, `PATCH|DELETE /swing/author/{handle}`, `POST /swing/recompute`, `GET /swing/collector/status`, `POST /swing/collector/run`, `POST /swing/collector/forget-session`. Tables (migration 0004): `signal_authors`, `signals`, `signal_calls`, `call_outcomes`. Frontend: `/swing`, `/swing/author/{handle}`, Swing calls tab on stocks. Scheduler jobs `swing_collect` (every 30 min, only if `SWING_LIST_URL` is set) and `swing_outcomes`. Make targets: `swing-install`, `swing-login`, `swing-collect`, `swing-test`. Chat tool `swing_mentions`.

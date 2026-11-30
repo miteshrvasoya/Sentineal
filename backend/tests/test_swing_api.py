@@ -110,3 +110,21 @@ def test_recompute_rebuilds_calls_and_outcomes(client, db):
     client.post("/swing/ingest", json={"items": [post("alice", 1, 30, "Buy $TCS swing bullish")]})
     r = client.post("/swing/recompute?full=true").json()
     assert r["scored"] >= 1 and len(client.get("/swing/feed").json()) == 1
+
+
+def test_mentions_of_my_stocks_and_assistant_tool(client, db):
+    from app.agent import tools as tl
+    from app.data.models import WatchlistItem
+    live = post("alice", 1, 0, "Buy $TCS swing bullish")
+    live["posted_at"] = NOW - 3600
+    client.post("/swing/ingest", json={"items": [live, post("alice", 2, 0, "Buy $INFY swing bullish") | {"posted_at": NOW - 7200}]})
+    db.add(WatchlistItem(symbol="TCS", added_at=1))
+    db.commit()
+    m = client.get("/swing/mine").json()
+    assert m["count"] == 1 and m["mentions"][0]["symbol"] == "TCS" and m["owned_count"] == 0
+    t = tl.call(db, "swing_mentions", {})
+    assert t["count"] == 1 and "not advice" in t["note"]
+    s = tl.call(db, "swing_mentions", {"symbol": "tcs"})
+    assert s["authors"] == 1 and "swing_mentions" in tl.TOOLS
+    from app.llm.tasks.assistant import briefing_pack
+    assert briefing_pack(db)["facts"]["swing.calls_on_my_stocks_7d"] == 1

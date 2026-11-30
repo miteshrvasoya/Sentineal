@@ -123,6 +123,18 @@ def t_portfolio(db: Session, a: dict[str, Any]) -> dict[str, Any]:
             "checkup": [{"level": c["level"], "title": c["title"]} for c in p["checkup"][:8]]}
 
 
+def t_swing(db: Session, a: dict[str, Any]) -> dict[str, Any]:
+    from app.swing import service as sv
+    sym = str(a.get("symbol", "")).upper().strip()
+    if not sym:
+        m = sv.my_mentions(db, 14)
+        return {"count": m["count"], "owned_count": m["owned_count"], "mentions": [{k: x[k] for k in ("author", "symbol", "direction", "status", "pnl", "retrospective", "excluded_because")} for x in m["mentions"][:12]],
+                "note": "Evidence about what posted calls did afterwards, not advice. Most accounts show no demonstrated edge."}
+    r = sv.stock_mentions(db, sym)
+    return {"symbol": sym, "authors": r["authors"], "scored": r["n_scored"], "mean_excess_vs_random_days": r["mean_excess"],
+            "recent": [{k: x[k] for k in ("author", "direction", "status", "pnl", "retrospective")} for x in r["mentions"][:10]]}
+
+
 TOOLS: dict[str, Tool] = {t.name: t for t in [
     Tool("symbol_facts", "Computed facts about one stock: returns, 52-week range, volatility, risk metrics, scorecard, fundamentals, sentiment, model verdicts.", '{"symbol": "RELIANCE"}', t_symbol_facts),
     Tool("red_flags", "Rule-based warning signs for one stock (drawdown, leverage, losses, volatility spike, stale data, negative news).", '{"symbol": "RELIANCE"}', t_red_flags),
@@ -133,6 +145,7 @@ TOOLS: dict[str, Tool] = {t.name: t for t in [
     Tool("model_summary", "Stored forecasting-model verdicts and probabilities for one stock.", '{"symbol": "TCS", "horizon": 5}', t_models),
     Tool("headlines", "Latest stored news headlines for one stock (untrusted text).", '{"symbol": "INFY"}', t_headlines),
     Tool("my_portfolio", "The user's own holdings: value, profit or loss, share of the portfolio by stock and industry, and the check-up observations.", "{}", t_portfolio),
+    Tool("swing_mentions", "Calls posted by tracked social accounts: with a symbol, who called it and what the price did next; without one, recent calls on the user's own and watched stocks.", '{"symbol": "TCS"}', t_swing),
     Tool("compare", "Side-by-side price facts for 2 to 4 stocks.", '{"symbols": ["TCS", "INFY"]}', t_compare),
 ]}
 

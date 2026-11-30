@@ -142,3 +142,24 @@ The AI features **narrate computed facts**; they do not compute or predict. Ever
 
 - **Try it:** the AI analyst tab: open "The facts the AI was given" and hover a citation.
 - **Check yourself:** why show the AI's input facts? *So you can check its claims against what it was actually given.*
+
+## 21. Swing trading and social calls
+
+A **swing trade** holds a stock for a few days to a few weeks, trying to catch one "swing" up (or down). Many people on X post swing calls like "Buy ABC at 245, target 270, stop 238". A call has an **entry** (where to buy), a **target** (where to take profit) and a **stop** (where to admit you were wrong and exit). The **Swing calls** page captures such posts and checks what the price did afterwards.
+
+- **Try it:** open Swing calls and read how a call is judged at the bottom of the page.
+- **Check yourself:** why does a call need a stop? *Without one, a loss has no limit.*
+
+## 22. Testing a caller fairly (an event study)
+
+Saying "he was right 3 times" proves nothing. To test a caller you need: (1) the **entry you could really have got** (the next open, not the price at the moment of the post), (2) the result after a fixed number of days, (3) a **fair yardstick**: what the same stock did on random other days, because a rising stock makes every caller look good, (4) enough **independent** calls (five calls on one stock in one week are one event), and (5) a correction for the fact that if you watch 50 callers, a few will look brilliant by luck alone.
+
+- **Try it:** on an account's page, compare its win rate with "random days on the same stocks".
+- **Check yourself:** an account has a 60% win rate on 10 calls. Skilled? *No: 10 calls is far too few, and random days may also win about 55% of the time.*
+
+## 23. Pump and dump, and why small stocks are risky
+
+In a **pump and dump** a group buys a thin, little-known stock, posts excitedly to draw followers in, then sells to them at the higher price. Small, rarely traded stocks are the usual targets because a few buyers can move the price. Signs: a big rise and unusual volume *before* the post, several accounts shouting about the same obscure name within hours, and a sharp fall after. Even when nothing is rigged, small stocks can hit a **circuit limit** (the price stops moving for the day), so a "buy" may be impossible at the quoted price. The module flags these and keeps them out of the skill statistics.
+
+- **Try it:** look for the "pump suspect" and "illiquid" tags on calls.
+- **Check yourself:** why can following a call on a thin stock lose money even if the caller is honest? *Your buying and the crowd's buying move the price against you, and exits can be hard.*

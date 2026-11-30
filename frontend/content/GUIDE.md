@@ -10,7 +10,8 @@ This table grows every phase. The newest row is on top.
 
 | Phase | Theme | One-line summary | Status |
 |---|---|---|---|
-| **12** | **Angel One holdings, my stocks everywhere, interactive chart** | Read-only import of your Angel One holdings, every screen and calculation includes the stocks you own, and a hover/drag/measure price chart with your trades marked | **NEW** |
+| **13** | **Swing calls: did the price follow the post?** | Capture stock calls from X (Chrome extension, logged-in browser, paste), extract entry/target/stop, then test what the price did next with fair controls, per-account verdicts and pump/illiquidity filters | **NEW** |
+| 12 | Angel One holdings, my stocks everywhere, interactive chart | Read-only import of your Angel One holdings, every screen and calculation includes the stocks you own, and a hover/drag/measure price chart with your trades marked | done |
 | 11 | Beginner mode, My Investments, Find stocks, full search, OpenRouter | A Simple view for newcomers: track what you own with profit and loss and a portfolio check-up, plain-English short- and long-term ideas, search across all ~2,200 NSE companies, and free AI explanations through OpenRouter | done |
 | 10A | Chat, plain-English screener, briefing, red flags | A read-only chat assistant with cited lookups, screens described in words, an AI daily briefing, rule-based red flags and a prompt-injection safety evaluation | **NEW** |
 | 10 | Screener, breadth, scheduler, Learn | Filter all stored stocks by rules, relative-strength ranks, market breadth, sector rotation, optional background jobs, database migrations and 12 lessons for engineers | done |
@@ -65,7 +66,51 @@ Every phase has an **interactive tour** inside the app, so you can see what it a
 
 ---
 
-## Phase 12: Angel One holdings, your stocks everywhere, and the interactive chart (NEW)
+## Phase 13: Swing calls, did the price follow the post? (NEW)
+
+> **Tour:** open the **Tour** menu and pick "Phase 13". Full design and the reasoning behind every choice: `docs/SWING_PLAN.md`.
+
+### What's new
+
+A module that captures stock calls posted on X, turns each into a structured call (stock, direction, entry, target, stop), measures **what the price did afterwards**, and says honestly whether an account has shown any skill. It is evidence, not advice, and the most common result is "no demonstrated edge".
+
+- **Three free ways to capture** (all end in the same place): a **Chrome extension** (`extension/`) that reads the posts you scroll past on X; an optional **logged-in browser collector** (`tools/swing-collector/`) that reads one private X List on a schedule using a secondary account; and **paste** (CSV, JSON or a single post).
+- **The Swing calls page** (`/swing`): summary, account leaderboard, every call with its current state, capture setup, and a "how a call is judged" explanation. Per-account pages, a **Swing calls** tab on each stock, and a "calls on your stocks this week" card on the home page.
+- Works for **any NSE stock**; small and micro caps get extra care (below).
+
+### Try it
+
+1. Open **Swing calls**, then **Capture**. Paste two or three sample posts (the box shows the format) and press Import.
+2. Look at **Calls**: each shows the entry the app assumed, where the price is now, and tags.
+3. Open an account from **Accounts**: note "insufficient sample" and the sceptical estimate.
+4. Install the extension (`chrome://extensions`, Developer mode, Load unpacked, choose `extension/`), switch capture on, scroll a private X List.
+
+### How it works (engineering view)
+
+- **Extraction (`app/swing/extract.py`).** Deterministic rules, no model: find stocks by `$cashtag`, `#hashtag`, `NSE:XYZ`, an uppercase symbol in a trading context, or a company name; words that are also tickers (LT, IDEA, ONE...) need a cashtag. Direction comes from weighted trader vocabulary with negation ("don't buy"), and only sentences that mention a stock or contain a number are used, so chatter or text that tries to instruct the parser cannot change a call. Entry, target and stop come from patterns like `CMP 245`, `Entry 240-245`, `TGT 260/275`, `SL 232`. Posts are classified as call, recap ("booked +12%", excluded as hindsight), promo, question or other. A hand-labelled set of 57 posts is a regression test (it was written by me, so it guards against regressions; it is not an independent accuracy measure).
+- **Capture honesty.** Every post stores `posted_at` and `collected_at`. A post collected more than 24 hours after it was written is **retrospective**: shown, but excluded from verdicts, because saving only the winners would make everyone look skilled.
+- **Entry rule (`app/swing/events.py`).** Nobody can trade at the moment of a post, so the entry is the **next session's open** (same day only if posted before 09:15 on a trading day). Returns run from that open to the close of the 1st, 3rd, 5th, 10th and 20th session, direction-adjusted. Best and worst points use daily highs and lows. Target and stop **first touch**: a gap through a level fills at the open (worse), and if both sit inside one bar the order is unknowable so it is scored stop-first. A test scrambles all prices after day 5 and checks that results up to day 5 do not change.
+- **The fair yardstick.** Each call is compared with what the **same stock** did over random other start dates (the matched baseline) and with the Nifty 50 and Nifty Smallcap 100. A steadily rising stock otherwise makes every caller look good.
+- **Statistics (`app/swing/stats.py`).** Calls on the same stock in the same week count as **one event**. A bootstrap over events gives the mean excess, a 90% range and a p-value; **Benjamini-Hochberg** corrects the table and **Bonferroni** guards the "demonstrated edge" label (30 independent events minimum); **empirical-Bayes shrinkage** pulls small samples toward zero (a sceptical prior when too few accounts exist to learn from). Simulation tests: 25 accounts with no skill produce at most one "demonstrated edge"; a 75%-accurate account is detected; a 12-for-12 lucky streak stays "insufficient sample".
+- **Small-cap care.** Calls are excluded (and counted) when the stock's average daily traded value is under ₹1 crore, when the open was locked at the circuit (cannot be bought), when the stated entry zone was never reached, or when a **pump pattern** shows: a thin stock with a big pre-post run and volume spike, or a spike straight after. Company size buckets use market cap when known (₹25,000 cr and ₹2,000 cr thresholds) and traded value otherwise.
+- **Collector safety (`app/swing/collector.py`).** At most one run per 30 minutes in market hours and one per 3 hours otherwise, 24 a day; after **any** block (login wall, rate limit, challenge, error page, no posts) it stops and waits 30, 60, 120, 240, then 480 minutes, refusing even a manual run while paused. There is no disguise or evasion code. A test asserts the collector and extension contain no code that clicks, types, likes, follows or posts. Your X cookies live only in `data/browser-profile/` (git-ignored; treat it like a password; a button deletes it).
+- **One parser.** `extension/extractor.js` is used by both the extension and the collector. The collector is a small Node program (Playwright) run by the backend; tests run it against saved X-like pages in a real browser.
+
+### Ideas explained
+
+- **Event study:** pick the moments something happened (a post), measure what followed over a fixed window, and compare with what would have happened anyway.
+- **Multiple comparisons:** test 50 coin-flippers and a few will look brilliant. Corrections demand stronger evidence when you look at many candidates.
+- **Survivorship and selection bias:** only seeing accounts and posts that survived, or only saving the winners, makes any group look better than it is.
+
+### How far to trust it
+
+- **I could not test against the real X** (blocked here), so the page parser was written from X's known markup and tested on saved copies of similar pages. X changes its markup; expect the extractor to need occasional updates. If it breaks, the module stops capturing rather than guessing.
+- **X's terms forbid automated collection.** The extension (you browse, it reads) is the lowest-risk path; the logged-in collector can get the account limited or suspended, which is why a secondary account is advised. Use both only for personal research, locally.
+- The extraction rules are tuned for English and light Hinglish, miss levels written inside images, and can misread unusual phrasing. Check a few calls by eye.
+- Daily bars mean the entry is approximate (the next open); intraday detail needs a broker feed.
+- A verdict needs dozens of independent calls, so expect "insufficient sample" for weeks. Many callers are not SEBI-registered; nothing here is advice.
+
+## Phase 12: Angel One holdings, your stocks everywhere, and the interactive chart
 
 > **Tour:** open the **Tour** menu and pick "Phase 12". It runs in Simple view.
 
@@ -886,6 +931,9 @@ Yahoo Finance is an unofficial source that can break without notice, which is wh
 | Term | Meaning |
 |---|---|
 | **Adjusted price** | History rescaled for splits, bonuses and dividends so it is continuous |
+| **Event study** | Measuring what happened after a set of events (here, posts) against what would have happened anyway (Phase 13) |
+| **Retrospective capture** | A post saved long after it was written; it cannot prove skill (Phase 13) |
+| **Pump and dump** | Hyping a thin stock to sell into the buyers it attracts (Phase 13) |
 | **Average buy price** | Total paid divided by shares held (Phase 11) |
 | **Index fund** | A low-cost fund holding all stocks of an index such as the Nifty 50 (Phase 11) |
 | **SIP** | Investing a fixed amount regularly instead of all at once (Phase 11) |

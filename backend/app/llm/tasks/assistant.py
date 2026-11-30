@@ -112,6 +112,12 @@ def briefing_pack(db: Session) -> dict[str, Any]:
             facts[f"flags.{sym}.count"] = len(fl)
             facts[f"flags.{sym}.top"] = fl[0]["id"]
             facts[f"flags.{sym}.top_text"] = fl[0]["message"][:60]
+    try:
+        from app.swing.service import my_mentions
+        m = my_mentions(db, 7)
+        facts["swing.calls_on_my_stocks_7d"], facts["swing.calls_on_my_owned_stocks_7d"] = m["count"], m["owned_count"]
+    except Exception:  # noqa: BLE001  the swing module is optional
+        pass
     facts["watchlist.size"], facts["watchlist.flagged"] = len(watch), n_flagged
     if not watch:
         missing.append("watchlist")

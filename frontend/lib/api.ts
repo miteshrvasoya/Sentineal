@@ -129,6 +129,19 @@ export const api = {
   watchAdd: (symbol: string) => postJson<string[]>("/watchlist", { symbol }),
   watchRemove: (symbol: string) => del<string[]>(`/watchlist/${encodeURIComponent(symbol)}`),
   orModels: () => get<ORModels>("/llm/openrouter/models"),
+  swingOverview: (h: number) => get<SwingOverview>(`/swing/overview?h=${h}`),
+  swingFeed: (opts: { symbol?: string; author?: string; scoredOnly?: boolean } = {}) =>
+    get<SwingFeedRow[]>(`/swing/feed?limit=120${opts.symbol ? `&symbol=${encodeURIComponent(opts.symbol)}` : ""}${opts.author ? `&author=${encodeURIComponent(opts.author)}` : ""}${opts.scoredOnly ? "&scored_only=true" : ""}`),
+  swingAuthor: (handle: string, h: number) => get<SwingAuthorPage>(`/swing/author/${encodeURIComponent(handle)}?h=${h}`),
+  swingStock: (symbol: string) => get<{ symbol: string; mentions: SwingFeedRow[]; authors: number; mean_excess: number | null; n_scored: number; recent_7d: number }>(`/swing/stock/${encodeURIComponent(symbol)}`),
+  swingMine: () => get<{ days: number; count: number; owned_count: number; mentions: SwingFeedRow[] }>("/swing/mine"),
+  swingIngest: (body: { source: string; items?: Record<string, unknown>[]; text?: string }) => postJson<SwingIngestOut>("/swing/ingest", body),
+  swingRecompute: () => post<{ scored: number; price_problems: string[] }>("/swing/recompute?full=true"),
+  swingTrack: async (handle: string, tracked: boolean) => (await fetch(`${API}/swing/author/${encodeURIComponent(handle)}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ tracked }) })).json(),
+  swingDelete: (handle: string) => del<{ deleted: string; posts: number; calls: number }>(`/swing/author/${encodeURIComponent(handle)}`),
+  swingCollector: () => get<SwingCollector>("/swing/collector/status"),
+  swingCollect: () => post<{ id: string; status: string }>("/swing/collector/run"),
+  swingForget: () => post<{ forgotten: boolean }>("/swing/collector/forget-session"),
   indices: async () => ({
     nifty: await get<Quote>("/quote/NIFTY%2050").catch(() => null),
     vix: await get<Quote>("/quote/INDIA%20VIX").catch(() => null),
@@ -411,3 +424,20 @@ export type BrokerStatus = { configured: boolean; missing: string[]; steps: stri
 export type BrokerSync = { ok: boolean; configured: boolean; message?: string; missing?: string[]; steps?: string[]; count?: number; added?: string[]; removed?: string[]; changed?: string[]; synced_at?: number;
   data?: { price_problems: string[]; financials_missing: string[] } };
 export type HoldingReview = { symbol: string; available: boolean; short?: Idea; long?: Idea };
+
+export type SwingFeedRow = { call_id: number; author: string; posted_at: number; text: string; url: string; symbol: string; direction: "bull" | "bear" | "neutral"; entry_lo: number | null; entry_hi: number | null;
+  target: number | null; stop: number | null; confidence: number; retrospective: boolean; source: string; status: string; entry_date?: string | null; entry_px?: number | null; last_close?: number | null;
+  pnl: number | null; hit?: string | null; days_to_hit?: number | null; sessions?: number | null; window?: number | null; r5?: number | null; r10?: number | null; cap_bucket?: string | null;
+  flags: string[]; excluded_because: string | null; owned?: boolean };
+export type SwingAuthorRep = { author: string; display_name?: string; calls: number; included: number; events: number; excluded: Record<string, number>; retrospective: number;
+  mean_excess: number | null; ci_low: number | null; ci_high: number | null; p: number | null; q: number | null; p_bonferroni: number | null; shrunk_excess: number | null; mean_raw: number | null;
+  win_rate: number | null; base_win_rate: number | null; target_rate?: number; stop_rate?: number; mean_trade_return?: number; earlier_excess?: number; recent_excess?: number; verdict: string };
+export type SwingOverall = { events: number; calls: number; included: number; note?: string; mean_excess?: number; ci_low?: number; ci_high?: number; p?: number; mean_raw?: number; win_rate?: number; base_win_rate?: number };
+export type SwingOverview = { horizon: number; counts: { authors: number; posts: number; calls: number; scored: number; retrospective_calls: number; pending: number }; overall: SwingOverall;
+  crowd: { consensus_events: number; solo_events: number; consensus_mean?: number; solo_mean?: number; p?: number; note?: string }; by_cap: Record<string, SwingOverall>;
+  leaderboard: SwingAuthorRep[]; by_source: Record<string, number>; min_events: number };
+export type SwingAuthorPage = { handle: string; display_name: string; tracked: boolean; report: SwingAuthorRep | null; calls: SwingFeedRow[]; curve: { date: string; v: number }[];
+  by_cap: Record<string, { calls: number; included: number }>; posts: number; kinds: Record<string, number>; horizon: number };
+export type SwingIngestOut = { received: number; new: number; duplicate: number; invalid: number; calls: number; retrospective: number; by_kind: Record<string, number>; errors: string[]; scored?: number; price_problems?: string[] };
+export type SwingCollector = { node: boolean; playwright: boolean; profile: boolean; login_marker: string | null; list_url_set: boolean; headless: boolean; max_posts: number; ready: boolean; allowed_now: boolean;
+  pause_reason: string; blocked_until: number | null; consecutive_blocks: number; needs_login: boolean; last_run: number | null; last_result: Record<string, unknown> | null; runs_today: number };

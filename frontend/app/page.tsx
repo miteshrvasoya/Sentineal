@@ -198,6 +198,16 @@ function HoldingsReview() {
   );
 }
 
+function SwingMine() {
+  const q = useQuery({ queryKey: ["swmine"], queryFn: api.swingMine, retry: false });
+  if (!q.data || q.data.count === 0) return null;
+  return (
+    <section className={card}><h2 className="mb-1 text-lg font-semibold">Calls posted about your stocks this week</h2>
+      <p className="mb-2 text-xs text-slate-500">Information only: {q.data.count} call{q.data.count > 1 ? "s" : ""} from accounts you track ({q.data.owned_count} on stocks you own). Most callers show no edge; see <Link href="/swing" className="text-indigo-600 underline dark:text-indigo-300">Swing calls</Link> for what their past calls did.</p>
+      <ul className="space-y-1 text-sm">{q.data.mentions.slice(0, 6).map((m) => <li key={m.call_id}><Link href={`/swing/author/${m.author}`} className="text-indigo-600 hover:underline dark:text-indigo-300">@{m.author}</Link> was {m.direction === "bull" ? "bullish" : m.direction === "bear" ? "bearish" : "neutral"} on <Link href={`/s/${m.symbol}`} className="font-medium hover:underline">{m.symbol}</Link>{m.owned ? " (you own it)" : ""}{m.pnl != null ? `: ${pctS(m.pnl)} since` : ""}</li>)}</ul></section>
+  );
+}
+
 function Welcome() {
   return (
     <section className={`${card} space-y-3`} data-tour="pf-welcome">
@@ -236,6 +246,7 @@ function Home() {
       {pf.data?.empty && <Welcome />}
       {pf.data && !pf.data.empty && <Dashboard p={pf.data} />}
       {pf.data && !pf.data.empty && <HoldingsReview />}
+      <SwingMine />
       {pf.data && <AngelOneCard compact={!pf.data.empty} onlyCount={pf.data.broker?.only.length ?? 0} />}
       {pf.data && <AddForm prefill={prefill} onDone={changed} />}
       <History />

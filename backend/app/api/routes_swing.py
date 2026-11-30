@@ -62,6 +62,11 @@ def feed(limit: int = Query(60, ge=1, le=300), symbol: str | None = None, author
     return clean([svc.feed_row(r) for r in rows[:limit]])
 
 
+@router.get("/swing/mine")
+def mine(days: int = Query(7, ge=1, le=60), db: Session = Depends(get_session)) -> dict:
+    return clean(svc.my_mentions(db, days))
+
+
 @router.get("/swing/author/{handle}")
 def author(handle: str, h: int = Query(10), db: Session = Depends(get_session)) -> dict:
     out = svc.author_page(db, handle, h)

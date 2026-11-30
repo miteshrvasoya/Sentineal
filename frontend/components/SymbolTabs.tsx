@@ -8,7 +8,7 @@ export default function SymbolTabs() {
   const path = usePathname();
   const qs = useSearchParams().toString();
   const { mode } = useMode();
-  const all = [{ href: `/s/${sym}`, label: "Overview" }, { href: `/s/${sym}/structure`, label: "Structure & patterns" }, { href: `/s/${sym}/news`, label: "News & sentiment" }, { href: `/s/${sym}/fundamentals`, label: "Fundamentals & risk" }, { href: `/s/${sym}/models`, label: "Models" }, { href: `/s/${sym}/lab`, label: "Model Lab" }, { href: `/s/${sym}/analyst`, label: "AI analyst" }, { href: `/s/${sym}/backtest`, label: "Backtest" }];
+  const all = [{ href: `/s/${sym}`, label: "Overview" }, { href: `/s/${sym}/structure`, label: "Structure & patterns" }, { href: `/s/${sym}/news`, label: "News & sentiment" }, { href: `/s/${sym}/fundamentals`, label: "Fundamentals & risk" }, { href: `/s/${sym}/models`, label: "Models" }, { href: `/s/${sym}/lab`, label: "Model Lab" }, { href: `/s/${sym}/analyst`, label: "AI analyst" }, { href: `/s/${sym}/backtest`, label: "Backtest" }, { href: `/s/${sym}/mentions`, label: "Swing calls" }];
   const simpleTabs = [{ href: `/s/${sym}`, label: "Summary" }, { href: `/s/${sym}/news`, label: "News" }, { href: `/s/${sym}/fundamentals`, label: "Company health" }];
   const tabs = mode === "simple" ? simpleTabs : all;
   return (

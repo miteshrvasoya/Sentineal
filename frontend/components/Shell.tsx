@@ -20,6 +20,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <nav aria-label="Main" className="flex flex-wrap items-center gap-x-4 gap-y-1" data-tour="main-nav">
           <Link href="/" className={link}>My investments</Link>
           <Link href="/discover" className={link}>Find stocks</Link>
+          <Link href="/swing" className={link}>Swing calls</Link>
           {!simple && <Link href="/briefing" className={link}>Briefing</Link>}
           <Link href="/chat" className={link}>Ask</Link>
           {!simple && <Link href="/screener" className={link}>Screener</Link>}

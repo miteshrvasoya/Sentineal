@@ -112,3 +112,14 @@ def stock_mentions(db: Session, symbol: str, h: int = 10) -> dict[str, Any]:
     return {"symbol": sym, "mentions": [feed_row(r) for r in rows[:100]], "authors": len({r["author"] for r in rows}),
             "mean_excess": float(np.mean(xs)) if xs else None, "n_scored": len(xs),
             "recent_7d": sum(1 for r in rows if r["posted_at"] >= int(time.time()) - 7 * 86400)}
+
+
+def my_mentions(db: Session, days: int = 7) -> dict[str, Any]:
+    """Recent calls on stocks you own or watch: shown as information, never as a reason to act."""
+    from app.portfolio import holding_symbols, tracked_symbols
+    owned, tracked = set(holding_symbols(db)), set(tracked_symbols(db))
+    cutoff = int(time.time()) - days * 86400
+    rows = [r for r in stats.rows_from_db(db) if r["symbol"] in tracked and r["posted_at"] >= cutoff and r["tracked"] and r["kind"] == "call"]
+    rows.sort(key=lambda r: -r["posted_at"])
+    return {"days": days, "count": len(rows), "owned_count": sum(1 for r in rows if r["symbol"] in owned),
+            "mentions": [{**feed_row(r), "owned": r["symbol"] in owned} for r in rows[:30]]}

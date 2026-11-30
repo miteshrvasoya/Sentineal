@@ -42,6 +42,7 @@ export default function SimpleStock({ symbol }: { symbol: string }) {
   const view = useQuery({ queryKey: ["stockview", symbol], queryFn: () => api.stockView(symbol), retry: false });
   const flags = useQuery({ queryKey: ["redflags", symbol], queryFn: () => api.redFlags(symbol), retry: false });
   const watched = useQuery({ queryKey: ["watchlist"], queryFn: api.watchlist });
+  const swing = useQuery({ queryKey: ["swstock", symbol], queryFn: () => api.swingStock(symbol), retry: false });
   const txns = useQuery({ queryKey: ["pftx"], queryFn: api.pfTxns, retry: false });
   const pfq = useQuery({ queryKey: ["portfolio"], queryFn: api.portfolio, retry: false });
   const isWatched = !!watched.data?.includes(symbol);
@@ -123,6 +124,9 @@ export default function SimpleStock({ symbol }: { symbol: string }) {
           </ul>
           <p className="mt-2 text-xs text-slate-500">More detail on the <b>Company health</b> tab.</p>
         </section>)}
+
+      {swing.data && swing.data.mentions.length > 0 && (
+        <p className={`${card} text-sm`}>{swing.data.authors} account{swing.data.authors === 1 ? "" : "s"} you track called this stock ({swing.data.recent_7d} in the last week). <Link href="/swing" className="text-indigo-600 underline dark:text-indigo-300">See what their past calls did</Link>; most callers show no edge.</p>)}
 
       <section data-tour="stock-flags" className={card}>
         <h2 className="mb-2 font-semibold">Warning signs</h2>

@@ -1,6 +1,6 @@
 # Phase 13 plan: Swing-trading signals module ("Social calls: did the price follow?")
 
-Status: **plan only, not built yet.** Written 2026-11-30. Nothing here changes the app until you approve it and answer the open questions at the end.
+Status: **built (13.1 to 13.5 and the chat/briefing integration)** on 2026-11-30. Decided with you: secondary X account, any stocks (small caps get extra care, not exclusivity), both collectors. Deferred: Reddit/Telegram/news-pick collectors (13.6), optional LLM extraction (13.7), twikit plug-in (13.9). Architecture and method below are as built; see the Phase 13 section of the in-app Guide for how to use it.
 
 ## 1. What we are building (and what we are not)
 
