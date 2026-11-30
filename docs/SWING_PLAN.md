@@ -25,6 +25,31 @@ I researched the current state (links at the end). The honest picture:
 
 **Recommendation.** Build the module **source-agnostic** and start with the two paths that cannot break or get you banned: **a small browser extension** (you scroll your followed accounts or an X List as usual; the extension sends the posts it sees to your local app) and **paste/CSV import**. Add the twikit-style scraper later only if you explicitly ask for it, with the risk spelled out.
 
+### 2a. Update (2026-11-30): the logged-in browser collector you suggested
+
+**Verdict: yes, it is feasible and free, and it becomes a second collector next to the extension. It carries a real risk to the X account you log in with, so I recommend a secondary account and a low-footprint design.**
+
+How it would work (Playwright is already in the project for browser tests):
+
+1. **One-time login, by you, in a visible window.** `make swing-login` opens Chrome with a dedicated profile folder (`data/browser-profile/`, git-ignored). You log in yourself, including any 2FA. The app **never sees or stores your password**; only the browser's own session cookies live in that folder, so treat the folder like a password (never commit, never upload; a "Forget my session" button deletes it).
+2. **Scheduled, read-only collection.** `make swing-collect` (or a scheduler job) reopens the same profile, loads **one private X List** page (one page instead of dozens of profiles means far fewer requests), scrolls a few screens with ordinary human-length pauses, and reads the posts with the **same JavaScript extractor the Chrome extension uses** (so there is one parser to test and maintain). It never clicks like, follow, repost or post, and never opens DMs.
+3. **Small footprint by design.** At most one run per 30 minutes during market hours (09:00 to 16:30 IST) and a few off-hours, at most about 150 posts per run and a daily cap. It **stops, backs off (30, 60, 120 minutes) and tells you** on any login wall, "something went wrong" page, rate-limit message or challenge, instead of retrying harder.
+4. **We will not try to disguise the automation.** No fingerprint spoofing or anti-detection tricks. It drives real Chrome with a real profile at human pace; if X decides to block it, the module stops and falls back to the extension and paste import. That keeps the behaviour honest and the footprint small.
+5. **Headless or visible?** Headless is possible, but a headless browser is the easiest kind for X to flag. Default: reuse the dedicated profile in a normal (visible, minimised) Chrome window; headless is an option you can switch on.
+
+**What can go wrong (so you decide with open eyes).** X's terms forbid automated collection even of public posts. The realistic outcomes are: it works for weeks; X shows a login challenge or temporarily limits the account; or it suspends the account. The suspension risk lands on the account you log in with, which is why a **secondary account** (free to create, follows the same List) is strongly recommended, or the extension, where *you* do the browsing. I cannot test against the real X from my build environment (it is blocked there), so the page parser will be built and tested against saved page fixtures and will need a first real-world check on your machine.
+
+### 2b. Small caps only: what changes
+
+Restricting the study to small caps makes it more interesting and much harder to do honestly:
+
+- **Pump-and-dump becomes the main hazard.** Thin stocks can be moved by a few buyers, and coordinated calling on obscure names is exactly what SEBI has acted against. Pump suspicion (price and volume spike *before* the post, several accounts on the same name within hours, spike then reversal) moves from a side flag to a headline column, and flagged calls are **excluded from skill statistics** (shown separately).
+- **Fillability.** Small caps hit circuit limits and have wide spreads. A call whose next open is at the upper circuit with almost no volume could not have been bought; it is scored **unfillable**, not a win. Entry uses a higher slippage assumption, scaled by the stock's average daily traded value (price times volume), and calls on stocks below a liquidity floor (default ₹1 crore a day) are shown but excluded from statistics.
+- **Surveillance and segment flags.** Stocks in the trade-for-trade segment (NSE series BE/BZ) or under ASM/GSM surveillance behave differently; the NSE list we ship contains the series, so we keep it and flag it.
+- **Benchmark.** Excess return is measured against the **Nifty Smallcap 100** index (Yahoo `^CNXSC`, falling back to Nifty 50) as well as the matched-random-dates baseline, because small caps move together in rallies and crashes.
+- **Defining "small cap".** There is no free official list in our data. Default rule: market cap below ₹25,000 crore from the fundamentals feed when available, otherwise "not in the large/mid list we ship", with the threshold configurable. Micro caps (below ₹2,000 crore) are tagged separately because they behave differently again.
+- **Thinner data.** Fundamentals are often missing for small caps, and daily bars from Yahoo can have gaps; the app already marks missing data rather than guessing, and calls whose price history is too gappy are excluded and counted.
+
 ### Free companion sources (worth adding because X alone is thin and biased)
 
 | Source | How | Why |
@@ -129,11 +154,11 @@ This is an **event study**. The rules below exist to avoid the usual ways such a
 | **13.2 Extraction** | Cleaner, post-type classifier, symbol matcher, direction/levels rules, plausibility check | precision/recall on the committed labelled set above agreed thresholds; ambiguous tickers behave; recaps excluded |
 | **13.3 Event study** | Entry rule, forward returns, MFE/MAE, target/stop first-touch, excess vs Nifty, random baseline | hand-computed examples match; "corrupt the future" test: outcomes before a date never change when later prices change; planted skill is detected, planted noise is not |
 | **13.4 Statistics** | Clustered bootstrap, luck test, BH correction, shrinkage, verdicts, retrospective split | simulated accounts: 0 true skill gives about the nominal false-positive rate; planted skill is detected; small samples say "insufficient" |
-| **13.5 UI + extension** | `/swing`, author page, leaderboard, stock "Mentions" tab, browser extension, tour, guide, Learn | `make tour-check` and a new browser check pass; extension tested against a saved copy of X markup |
+| **13.5 UI + collectors** | `/swing`, author page, leaderboard, stock "Mentions" tab, Chrome extension **and** the logged-in browser collector (shared JS extractor, `make swing-login` / `make swing-collect`), tour, guide, Learn | `make tour-check` and a new browser check pass; extractor tested against saved copies of X markup (extension and Playwright run the same function); collector stop/backoff rules tested with simulated login walls and rate-limit pages |
 | **13.6 Extra sources** | News-picks collector (Google News RSS), Reddit, Telegram (optional, each behind a switch) | recorded-fixture tests for each parser |
 | **13.7 LLM extraction (optional)** | OpenRouter free-model structured extraction with the existing guardrails | extractor eval does not regress; numbers not in the text are rejected |
 | **13.8 Integration** | Briefing/chat tools, owned-stock mentions, scheduler job | tests |
-| **13.9 Optional twikit plug-in** | Only if you ask for it | opt-in, rate-limited, loud warning |
+| **13.9 Optional twikit plug-in** | Only if you ask for it (the logged-in browser collector largely replaces it) | opt-in, rate-limited, loud warning |
 
 ## 9. Honest limits to expect
 
@@ -144,7 +169,17 @@ This is an **event study**. The rules below exist to avoid the usual ways such a
 - **Extension upkeep.** X changes its page markup; the extension will need occasional updates (a risk of every capture method except official APIs).
 - **Findings may be negative.** The most likely conclusion for most accounts is "no demonstrated edge". That is a valid and useful result.
 
-## 10. Open questions (my recommended default in brackets)
+## 10. Decisions so far, and open questions
+
+**Answered by you (2026-11-30):** Chrome extension is acceptable but **for small caps only**; you also want a **logged-in headless/automated browser** collector using your own account. Both are now in the plan (sections 2a and 2b).
+
+**Still open** (my recommended default in brackets; I will use the default for anything you do not answer):
+
+- **Which account does the automated browser log in with?** [A secondary account. Using your main one risks that account.]
+- **How is "small cap" defined?** [Market cap below ₹25,000 crore, micro-cap below ₹2,000 crore; configurable.]
+- **Collectors to build first.** [Both: the extension and the logged-in browser share one parser.]
+
+The original list, for reference:
 
 1. **How many accounts, and do you follow them from a logged-in X account or a List?** [10 to 50, a private X List, so the extension reads one page.]
 2. **Is the browser-extension + paste approach acceptable instead of automated scraping?** [Yes. It is the only free path that does not break or risk a ban.]
