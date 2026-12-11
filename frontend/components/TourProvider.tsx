@@ -147,6 +147,8 @@ export default function TourProvider({ children }: { children: React.ReactNode }
     if (spaceBelow >= h + 12) pop = { left, top: rect.y + rect.h + gap, width: POP_W };
     else if (spaceAbove >= h + 12) pop = { left, top: rect.y - gap - h, width: POP_W };
     else pop = { left: vw - POP_W - 16, top: Math.max(12, vh - h - 16), width: POP_W };   // docked bottom-right
+    // The card height is measured after it renders, so right after a step change it can be a step behind: never let it leave the screen.
+    pop = { ...pop, top: Math.max(12, Math.min(pop.top as number, vh - Math.max(h, 220) - 12)) };
   }
   const lastStep = !!tour && idx === tour.steps.length - 1;
 
