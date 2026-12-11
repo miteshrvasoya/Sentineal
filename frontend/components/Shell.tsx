@@ -21,6 +21,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <Link href="/" className={link}>My investments</Link>
           <Link href="/discover" className={link}>Find stocks</Link>
           <Link href="/swing" className={link}>Swing calls</Link>
+          <Link href="/ipo" className={link}>IPOs</Link>
           {!simple && <Link href="/briefing" className={link}>Briefing</Link>}
           <Link href="/chat" className={link}>Ask</Link>
           {!simple && <Link href="/screener" className={link}>Screener</Link>}

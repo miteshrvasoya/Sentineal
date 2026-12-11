@@ -30,7 +30,21 @@ const NOTE = "Appears after you run a screen.";
 
 const RAW_TOURS: TourDef[] = [
   {
-    id: "phase-13", phase: "Phase 13", title: "Swing calls: did the price follow the post?", isNew: true, advanced: false,
+    id: "phase-14", phase: "Phase 14", title: "IPOs: GMP, buzz and what happened next", isNew: true, advanced: false,
+    blurb: "Track current IPOs and their grey market premium, then study how news, posts, subscription and GMP related to listing gains and later prices.",
+    steps: [
+      { title: "What this page is for", body: "An IPO is a company's first share sale to the public. The GMP (grey market premium) is an unofficial guess of how far above the issue price it will list. This module keeps the GMP, news and posts for every IPO, then checks what really happened at listing and afterwards.\n\nIt is for your own research. The GMP is a rumour, and the page never tells you to apply." },
+      { route: "/ipo", target: "ipo-now", title: "Open and upcoming IPOs", body: "Each card shows the price band, the latest GMP in rupees and as a percentage of the price, how many times it was subscribed, a tiny GMP trend line, and how many news articles and posts were found. Click a card for the full story." },
+      { route: "/ipo", target: "ipo-study", title: "Does buzz or GMP matter?", body: "The honest answer to the question you asked. Dot plots of GMP, buzz and subscription against the real listing gain, a rank correlation with a 90% range, and the IPOs grouped into low, middle and high buzz. With fewer than 12 IPOs the page says 'too few' instead of inventing a number." },
+      { route: "/ipo", target: "ipo-past", title: "Past IPOs", body: "Every IPO of the last two years that could be found: last GMP before listing, subscription, buzz, listing gain, the return 20 sessions later, and where the share is now versus its listing price and issue price. Click a column title to sort." },
+      { route: "/ipo", target: "ipo-data", title: "Data: how it gets filled", body: "Update IPOs and GMP reads the configured websites. Fill history adds prices and news for old IPOs in small batches. If a website shows a cross, its layout changed or it blocked the request: fix its address in config/ipo_sources.yaml or paste GMP and posts by hand. Nothing is guessed." },
+      { route: "/ipo", target: "ipo-x", title: "Posts from X", body: "Two ways. Easiest: with the Chrome extension on, search X for the IPO (Latest tab) and scroll; posts on search pages go to this module. Hands-off: the logged-in browser searches one IPO at a time, sharing the swing collector's safety limits and stopping at the first block. X forbids automation, so use a secondary account." },
+      { route: "/ipo", target: "ipo-how", title: "How to read this", body: "Listing gain is measured from the issue price to the listing-day open; later returns start from that open. Buzz is news plus posts from three weeks before the issue until listing. Correlation is not cause, and gaps stay n/a." },
+      { title: "That is Phase 14", body: "Let it collect a few IPOs before drawing conclusions: relations between buzz and price need dozens of IPOs. GMP numbers online can be promoted or wrong. Nothing here is advice." },
+    ],
+  },
+  {
+    id: "phase-13", phase: "Phase 13", title: "Swing calls: did the price follow the post?", advanced: false,
     blurb: "Capture stock calls posted on X, then check fairly what the price did afterwards, account by account.",
     steps: [
       { title: "Calls from social media, tested", body: "Many accounts post swing calls: a stock, a direction, and an entry, target and stop. This module captures them, then measures what the price did after each one and whether the account has shown any real skill.\n\nIt gives evidence, never advice. The most common honest result is 'no demonstrated edge', and that is useful to know." },

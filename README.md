@@ -28,6 +28,8 @@ Open the app and you land on **My investments** in **Simple** view: add what you
 
 **Angel One (optional, read-only):** put your SmartAPI details in `.env` (see the Angel One card in the app) to import your holdings automatically; every screen then includes the stocks you own.
 
+**IPOs (optional):** current and past Indian IPOs with GMP history, news and X posts, listing and later prices, fundamentals, and a study of whether buzz and GMP related to listing gains (IPOs page; `make ipo-check` tests the websites it reads).
+
 **Swing calls (optional):** capture stock calls posted on X and test what the price did next, per account, with honest statistics (Chrome extension in `extension/`, optional logged-in browser collector via `make swing-install` / `make swing-login`; see the Swing calls page and `docs/SWING_PLAN.md`).
 
 **Free AI explanations:** make a free key at openrouter.ai/keys, put `OPENROUTER_API_KEY=...` in `.env`, restart. `make openrouter-check` ranks the free models available right now and tests them with your key. **Search** covers all ~2,200 NSE stocks (`make refresh-symbols` updates the list).

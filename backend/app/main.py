@@ -14,6 +14,7 @@ from app.api.routes_backtest import router as backtest_router
 from app.api.routes_broker import router as broker_router
 from app.api.routes_discover import router as discover_router
 from app.api.routes_fund import router as fund_router
+from app.api.routes_ipo import router as ipo_router
 from app.api.routes_llm import router as llm_router
 from app.api.routes_models import router as models_router
 from app.api.routes_news import router as news_router
@@ -68,6 +69,7 @@ def create_app() -> FastAPI:
     app.include_router(discover_router)
     app.include_router(broker_router)
     app.include_router(swing_router)
+    app.include_router(ipo_router)
     return app
 
 

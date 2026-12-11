@@ -10,7 +10,8 @@ This table grows every phase. The newest row is on top.
 
 | Phase | Theme | One-line summary | Status |
 |---|---|---|---|
-| **13** | **Swing calls: did the price follow the post?** | Capture stock calls from X (Chrome extension, logged-in browser, paste), extract entry/target/stop, then test what the price did next with fair controls, per-account verdicts and pump/illiquidity filters | **NEW** |
+| **14** | **IPOs: GMP, buzz and what happened next** | Current and past Indian IPOs with their grey market premium history, news and X posts, listing and later prices, company fundamentals, and a study of whether buzz, GMP and subscription related to listing gains | **NEW** |
+| 13 | Swing calls: did the price follow the post? | Capture stock calls from X (Chrome extension, logged-in browser, paste), extract entry/target/stop, then test what the price did next with fair controls, per-account verdicts and pump/illiquidity filters | done |
 | 12 | Angel One holdings, my stocks everywhere, interactive chart | Read-only import of your Angel One holdings, every screen and calculation includes the stocks you own, and a hover/drag/measure price chart with your trades marked | done |
 | 11 | Beginner mode, My Investments, Find stocks, full search, OpenRouter | A Simple view for newcomers: track what you own with profit and loss and a portfolio check-up, plain-English short- and long-term ideas, search across all ~2,200 NSE companies, and free AI explanations through OpenRouter | done |
 | 10A | Chat, plain-English screener, briefing, red flags | A read-only chat assistant with cited lookups, screens described in words, an AI daily briefing, rule-based red flags and a prompt-injection safety evaluation | **NEW** |
@@ -66,7 +67,53 @@ Every phase has an **interactive tour** inside the app, so you can see what it a
 
 ---
 
-## Phase 13: Swing calls, did the price follow the post? (NEW)
+## Phase 14: IPOs, GMP, buzz and what happened next (NEW)
+
+> **Tour:** open the **Tour** menu and pick "Phase 14". Everything here is for your own research, never advice.
+
+### What's new
+
+A module for Indian IPOs (mainboard and SME). It keeps, for every IPO: the dates and price band, the **GMP** (grey market premium) day by day, the news and X posts about it, subscription, the listing-day price, the price since, and the company's fundamentals, then asks whether buzz, GMP and subscription actually related to what happened.
+
+- **The IPOs page** (`/ipo`): open and upcoming IPOs as cards (GMP, trend, subscription, buzz), a **study** (dot plots, correlations, low/middle/high-buzz groups, how accurate GMP has been), a sortable table of IPOs of the last two years, and the data controls.
+- **One IPO** (`/ipo/{id}`): facts, a chart of GMP with posts and news per day underneath (so you can see which moves first), the price since listing against the issue price, fundamentals, and the news and posts themselves. You can add a GMP reading, paste posts or set the stock symbol by hand.
+- **Three sources, all free:** public IPO websites (list, subscription, GMP), Google News (keyless RSS, searched around each IPO's dates) and X (Chrome extension on search pages, or the logged-in browser searching one IPO at a time). Past prices and fundamentals come from the existing Yahoo data.
+
+### Try it
+
+1. Open **IPOs**, go to **Data**, press **Update IPOs and GMP** (it reads the sites in `config/ipo_sources.yaml`; each shows a tick or a cross with the reason), then **Fill history**.
+2. Open any past IPO: read the chart, then **Refresh data** if the price or news is empty.
+3. With the Chrome extension on, open `x.com/search`, type an IPO name plus `GMP`, switch to **Latest** and scroll: the posts appear on that IPO's page.
+4. Optional hands-off: put `IPO_X_ENABLED=true` in `.env` (the browser login from `make swing-login` is reused).
+
+### How it works (engineering view)
+
+- **Sources (`app/ipo/sources.py`, `config/ipo_sources.yaml`).** Pages are read as HTML tables and the columns are found by the words in their headers, never by position. A site that needs JavaScript is rendered in an ordinary, not-logged-in browser (`collector.cjs page`). A source that fails or changes layout is reported and skipped; nothing is guessed. `make ipo-check` tests every source and says how many rows it read.
+- **One IPO, many names.** Websites name a company differently ("Alpha Foods Ltd IPO (SME)" or "Alpha Foods Limited"). A normalised key plus fuzzy matching merges them. The stock symbol is matched against the NSE list only when unambiguous (and can be set by hand).
+- **GMP history.** A reading is one rupee value per source per day (the latest of the day wins). Nothing in public tables gives the past, so history builds from today onward, from GMP figures stated in posts (a sanity check drops values above three times the price), and from lines you paste. The chart's line is the day's median across sources.
+- **Facts per IPO (`app/ipo/analysis.py`).** Listing gain = listing-day open over issue price (price history first, the website's figure as a fallback). Returns after 5, 20 and 60 sessions start from the listing open, not the issue price, because that is the first price anyone could have bought at. The last GMP counts only if it was before listing day.
+- **Buzz.** News articles (Google News, kept only if they name the company) and posts (kept only if they name a known IPO **and** use an IPO word such as GMP, subscription or allotment) from three weeks before the issue opens until listing day, with a rough tone score from the existing VADER/FinBERT scorer.
+- **The study.** Spearman rank correlations (GMP, subscription, buzz, tone against the listing gain; buzz and GMP against the return 20 sessions later) with a bootstrap 90% range, and low/middle/high thirds. Below 12 IPOs a number is shown as "too few". The sentences say plainly when a link is within what luck produces and always add that correlation is not cause. Tests build 40 IPOs where GMP and buzz really matter (the link is found) and six noise-only worlds (it is not invented).
+- **X searches.** The browser collector from Phase 13 is reused with the same login, safety limits, back-off and daily budget; each run loads one search page for the IPO that most needs it (open ones every 6 hours, then recent listings, then older history with a date window). A search with truly no results is fine only when X itself says "No results"; any other empty page is treated as a block.
+- **Tables and jobs.** Migration 0005: `ipos`, `ipo_gmp`, `ipo_posts`, `ipo_news`. Scheduler jobs `ipo_gmp` (every 3 hours), `ipo_backfill` (hourly, small batches) and `ipo_x` (only with `IPO_X_ENABLED`).
+
+### Ideas explained
+
+- **Listing gain versus later return:** the listing-day pop and what happens after are different questions. Many IPOs list high and then drift down; the page shows both.
+- **Noisy proxies:** GMP and buzz are indirect signals of demand. They are worth using only to the extent that they measurably improved on simply knowing the subscription number.
+- **Selection:** old IPOs that were not buzzed about are also the ones with no stored posts, so "no data" is not "no buzz". The table says n/a rather than 0.
+
+### How far to trust it
+
+- **I could not test against the real IPO websites or X** (blocked in my environment). The parsers are tested on handwritten pages in the usual layout and a real browser rendering a JavaScript-built table. The source addresses in `config/ipo_sources.yaml` are my best knowledge and may be out of date: run `make ipo-check` first, and fix an address or add a site if a cross appears.
+- **GMP for IPOs before you started is mostly missing.** Without a day-by-day source it comes only from posts that state it or what you paste, so early studies will have few IPOs with a GMP.
+- GMP and subscription figures on websites are unofficial and sometimes promoted. Tone scores are rough. Fundamentals are today's, not the prospectus numbers.
+- X forbids automated collection. The extension is the lowest-risk way; the logged-in browser can get the account limited or suspended, which is why a secondary account is advised. Your call.
+- Dozens of IPOs are needed before a relation between buzz and price means much. Nothing here is advice.
+
+---
+
+## Phase 13: Swing calls, did the price follow the post?
 
 > **Tour:** open the **Tour** menu and pick "Phase 13". Full design and the reasoning behind every choice: `docs/SWING_PLAN.md`.
 

@@ -244,6 +244,24 @@ def default_jobs(db_factory: Callable) -> list[JobSpec]:  # type: ignore[type-ar
         with db_factory() as db:
             return await svc.after_ingest(db, get_router())
 
+    async def ipo_gmp() -> dict:
+        from app.ipo import service as isvc
+        with db_factory() as db:
+            a = await isvc.sync_lists(db)
+            b = await isvc.sync_gmp(db)
+            return {"ipos": a["rows"], "new": a["new"] + b["new_ipos"], "gmp_readings": b["readings"], "linked": isvc.link_symbols(db)}
+
+    async def ipo_backfill() -> dict:
+        from app.api.routes_ipo import backfill
+        from app.deps import get_router
+        with db_factory() as db:
+            return await backfill(budget=60, years=2, db=db, r=get_router())
+
+    async def ipo_x() -> dict:
+        from app.api.routes_ipo import x_run
+        with db_factory() as db:
+            return await x_run(db)
+
     async def daily_briefing() -> dict:
         from app.deps import get_llm_router
         from app.llm.tasks.assistant import BRIEFING, briefing_pack, make_briefing
@@ -264,6 +282,9 @@ def default_jobs(db_factory: Callable) -> list[JobSpec]:  # type: ignore[type-ar
         JobSpec("sync_holdings", "Sync my Angel One holdings", "Read your holdings from Angel One (read-only), then refresh prices for them. Skipped until Angel One is connected.", "every:120", sync_holdings),
         JobSpec("swing_collect", "Collect swing calls (logged-in browser)", "Read your private X List with the logged-in browser collector, politely (stops and backs off on any block).", "every:30", swing_collect,
                 enabled=bool(s.swing_list_url)),
+        JobSpec("ipo_gmp", "IPO list and GMP", "Read the IPO calendar and today's grey-market premium from the configured websites and keep a daily GMP history.", "every:180", ipo_gmp),
+        JobSpec("ipo_backfill", "IPO history", "Fill prices and news for IPOs of the last two years, a small batch at a time.", "every:60", ipo_backfill),
+        JobSpec("ipo_x", "Search X for IPOs", "Search X for one IPO with the logged-in browser (one search per run, shares the swing safety limits).", "every:60", ipo_x, enabled=s.ipo_x_enabled),
         JobSpec("swing_outcomes", "Score swing calls", "Fetch prices for called stocks and measure what happened after each call.", "after_close", swing_outcomes),
         JobSpec("daily_briefing", "Daily briefing", "Write the AI market briefing from the day's computed facts (skipped without an LLM provider).", "after_close", daily_briefing),
         JobSpec("retrain_models", "Retrain models", "Re-run the chosen models and their walk-forward test on each watchlist stock; adds a registry version.", "after_close",

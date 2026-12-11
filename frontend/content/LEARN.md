@@ -163,3 +163,24 @@ In a **pump and dump** a group buys a thin, little-known stock, posts excitedly 
 
 - **Try it:** look for the "pump suspect" and "illiquid" tags on calls.
 - **Check yourself:** why can following a call on a thin stock lose money even if the caller is honest? *Your buying and the crowd's buying move the price against you, and exits can be hard.*
+
+## 24. How an IPO works, and why listing day is special
+
+An **IPO** (initial public offering) is a company selling shares to the public for the first time. It announces a **price band** (say ₹95 to ₹100), the issue is open for about three days, and you apply through your broker. If more people apply than there are shares, you are **allotted** by lottery or in part, and the shares then **list** on the exchange a few days later. On listing day the market decides the real price, so the share can open far above or below the **issue price**. That difference is the **listing gain** (or loss). It is a one-day event with a lot of mood in it, which is why people try to guess it in advance.
+
+- **Try it:** open IPOs, pick a past IPO and compare its issue price with the listing-day open.
+- **Check yourself:** an IPO is 50 times subscribed and you applied for one lot. Are you likely to get shares? *Often not: with 50 applications for every share, most applicants get nothing or a very small allotment.*
+
+## 25. The grey market premium (GMP): a rumour with a number
+
+Before listing, people trade IPO shares and allotments unofficially. The extra rupees they pay over the issue price is the **GMP**. "GMP ₹30" on a ₹100 IPO hints at a listing near ₹130. It is not regulated, there is no record you can audit, the websites that publish it copy each other and sometimes promote particular issues, and it moves with news, subscription numbers and the market. So treat it as one noisy input and **measure how wrong it has been**: the IPOs page compares the last GMP before listing with the actual listing gain.
+
+- **Try it:** on the IPOs page, open "Does buzz and GMP predict the listing?" and read how far off the GMP typically was.
+- **Check yourself:** the GMP said +20% and the share listed at +5%. Was the GMP wrong? *Yes, by 15 points. One miss proves little: look at the typical miss across many IPOs.*
+
+## 26. Does buzz move prices, or just follow them? (correlation versus cause)
+
+Popular IPOs get more news and posts, and they often list higher. But a good company in a hot market gets both attention **and** a high price: the attention may not cause anything. Also, buzz often rises *because* the GMP and the subscription are already high. To say buzz **adds** information you would need to show it predicts the result after taking those into account, with many IPOs. The IPOs page shows the **rank correlation** (−1 to +1) with a 90% range, refuses to give a number below 12 IPOs, and groups IPOs into low, middle and high buzz so you can see the averages yourself.
+
+- **Try it:** look at the three dot plots: a diagonal cloud means a link, a shapeless cloud means none.
+- **Check yourself:** high-buzz IPOs listed 15 points higher on average across 10 IPOs. Convinced? *No: 10 is too few, and the high-buzz group may simply be the better companies.*

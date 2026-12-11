@@ -83,12 +83,14 @@ def forget_session() -> None:
     save_state({"blocked_until": None, "consecutive_blocks": 0, "last_run": None, "last_result": None, "runs": {}, "needs_login": False})
 
 
-def command(mode: str, url: str = "", max_posts: int = 150, headless: bool = False, chrome: str = "") -> list[str]:
+def command(mode: str, url: str = "", max_posts: int = 150, headless: bool = False, chrome: str = "", allow_empty: bool = False) -> list[str]:
     args = ["node", str(TOOL / "collector.cjs"), mode, "--profile", str(PROFILE)]
     if mode == "collect":
         args += ["--url", url, "--max", str(max_posts)]
         if headless:
             args.append("--headless")
+        if allow_empty:
+            args.append("--allow-empty")
     if chrome:
         args += ["--chrome", chrome]
     return args
@@ -109,13 +111,17 @@ async def default_runner(args: list[str]) -> dict[str, Any]:
         return {"ok": False, "error": "crashed", "detail": err.decode(errors="replace")[-300:]}
 
 
-async def run_collect(db, now: datetime | None = None, runner: Runner | None = None, force_interval: bool = False) -> dict[str, Any]:  # type: ignore[no-untyped-def]
-    """One polite collection. Returns a summary; never raises for expected situations."""
+async def run_collect(db, now: datetime | None = None, runner: Runner | None = None, force_interval: bool = False,  # type: ignore[no-untyped-def]
+                      url: str | None = None, handler: Callable[[list[dict[str, Any]], int], dict[str, Any]] | None = None, allow_empty: bool = False) -> dict[str, Any]:
+    """One polite collection. Returns a summary; never raises for expected situations.
+
+    By default it reads your private List and stores swing calls. `url` + `handler` let another module (IPO search pages) use the very same
+    safety rules, the same login and the same daily budget: all X activity of this app is counted together."""
     from app.swing import ingest as ing
     now = now or datetime.now(cal.IST)
     s = get_settings()
     st = load_state()
-    if not s.swing_list_url:
+    if not url and not s.swing_list_url:
         return {"ok": False, "skipped": True, "message": "Set SWING_LIST_URL in .env to your private X List address first."}
     ins = installed()
     if not ins["login_marker"]:
@@ -123,7 +129,7 @@ async def run_collect(db, now: datetime | None = None, runner: Runner | None = N
     ok, why = allowed(now, {**st, "last_run": None} if force_interval else st)
     if not ok:
         return {"ok": False, "skipped": True, "message": why}
-    res = await (runner or default_runner)(command("collect", s.swing_list_url, s.swing_max_posts, s.swing_headless, s.swing_chrome_path))
+    res = await (runner or default_runner)(command("collect", url or s.swing_list_url, s.swing_max_posts, s.swing_headless, s.swing_chrome_path, allow_empty))
     if res.get("error") in ("playwright_missing", "node_missing"):
         return {"ok": False, "skipped": True, "message": "The collector is not installed. Run `make swing-install`."}
     today = now.astimezone(cal.IST).date().isoformat()
@@ -140,7 +146,7 @@ async def run_collect(db, now: datetime | None = None, runner: Runner | None = N
         summary["paused_minutes"] = wait
     else:
         st["consecutive_blocks"], st["blocked_until"], st["needs_login"] = 0, None, False
-        summary.update(ing.ingest(db, res.get("posts", []), "browser", int(now.timestamp())))
+        summary.update(handler(res.get("posts", []), int(now.timestamp())) if handler else ing.ingest(db, res.get("posts", []), "browser", int(now.timestamp())))
     st["last_result"] = {k: summary.get(k) for k in ("ok", "reason", "posts_seen", "new", "duplicate", "calls", "message", "paused_minutes")} | {"at": now.timestamp()}
     save_state(st)
     return summary

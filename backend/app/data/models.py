@@ -264,3 +264,73 @@ class CallOutcome(Base):
     computed_at: Mapped[int] = mapped_column(BigInteger, default=0)
     status: Mapped[str] = mapped_column(String(16), default="ok")             # ok | no_prices | unfillable | not_filled | too_recent
     payload: Mapped[str] = mapped_column(Text, default="{}")
+
+
+class Ipo(Base):
+    """One Indian IPO (mainboard or SME). Dates are ISO strings (YYYY-MM-DD, IST calendar days)."""
+    __tablename__ = "ipos"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    key: Mapped[str] = mapped_column(String(80), unique=True, index=True)     # normalised name, used to match across websites
+    name: Mapped[str] = mapped_column(String(120))
+    segment: Mapped[str] = mapped_column(String(10), default="mainboard")     # mainboard | sme
+    symbol: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    open_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    close_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    listing_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    price_lo: Mapped[float | None] = mapped_column(Float, nullable=True)
+    price_hi: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lot_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    size_cr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sub_total: Mapped[float | None] = mapped_column(Float, nullable=True)     # times subscribed
+    sub_retail: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sub_nii: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sub_qib: Mapped[float | None] = mapped_column(Float, nullable=True)
+    listing_price_site: Mapped[float | None] = mapped_column(Float, nullable=True)   # as reported by a website (backup for the price history)
+    sources: Mapped[str] = mapped_column(Text, default="[]")
+    updated_at: Mapped[int] = mapped_column(BigInteger, default=0)
+    symbol_checked: Mapped[int] = mapped_column(BigInteger, default=0)
+    news_fetched_at: Mapped[int] = mapped_column(BigInteger, default=0)
+    x_searched_at: Mapped[int] = mapped_column(BigInteger, default=0)
+    notes: Mapped[str] = mapped_column(Text, default="")
+
+
+class IpoGmp(Base):
+    """Grey-market premium readings: rupees per share on a day, from one source. The latest reading of the day wins."""
+    __tablename__ = "ipo_gmp"
+    __table_args__ = (UniqueConstraint("ipo_id", "day", "source", name="uq_ipo_gmp"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ipo_id: Mapped[int] = mapped_column(Integer, ForeignKey("ipos.id"), index=True)
+    day: Mapped[str] = mapped_column(String(10))
+    ts: Mapped[int] = mapped_column(BigInteger, default=0)
+    gmp: Mapped[float] = mapped_column(Float)
+    source: Mapped[str] = mapped_column(String(40), default="")
+    kind: Mapped[str] = mapped_column(String(8), default="site")              # site | manual
+
+
+class IpoPost(Base):
+    __tablename__ = "ipo_posts"
+    __table_args__ = (UniqueConstraint("ipo_id", "post_id", name="uq_ipo_post"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ipo_id: Mapped[int] = mapped_column(Integer, ForeignKey("ipos.id"), index=True)
+    post_id: Mapped[str] = mapped_column(String(40))
+    handle: Mapped[str] = mapped_column(String(40), default="")
+    posted_at: Mapped[int] = mapped_column(BigInteger, index=True)
+    text: Mapped[str] = mapped_column(Text, default="")
+    url: Mapped[str] = mapped_column(Text, default="")
+    gmp: Mapped[float | None] = mapped_column(Float, nullable=True)          # the GMP the post states, when it states one
+    sentiment: Mapped[float] = mapped_column(Float, default=0.0)
+    source: Mapped[str] = mapped_column(String(16), default="paste")
+    collected_at: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class IpoNews(Base):
+    __tablename__ = "ipo_news"
+    __table_args__ = (UniqueConstraint("ipo_id", "url_hash", name="uq_ipo_news"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ipo_id: Mapped[int] = mapped_column(Integer, ForeignKey("ipos.id"), index=True)
+    url_hash: Mapped[str] = mapped_column(String(16))
+    title: Mapped[str] = mapped_column(Text, default="")
+    url: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(String(60), default="")
+    published_at: Mapped[int] = mapped_column(BigInteger, index=True)
+    sentiment: Mapped[float] = mapped_column(Float, default=0.0)

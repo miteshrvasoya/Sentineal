@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     swing_headless: bool = False        # visible-but-minimised is less likely to be flagged than headless
     swing_max_posts: int = 150
     swing_chrome_path: str = ""         # optional: path to a Chrome/Chromium executable (default: your installed Chrome)
+    ipo_x_enabled: bool = False         # let the logged-in browser search X for each IPO (one search per run, shares the swing safety limits)
     swing_ingest_token: str = ""        # optional shared secret for the extension
 
     scheduler_enabled: bool = False

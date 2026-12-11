@@ -131,3 +131,7 @@ Endpoints: `POST /ai/analyst/{symbol}`, `POST /ai/explain-model/{symbol}`, `POST
 ## Phase 13: swing calls (`app/swing/`, `extension/`, `tools/swing-collector/`)
 
 `POST /swing/ingest`, `GET /swing/overview|feed|author/{handle}|stock/{symbol}|mine`, `PATCH|DELETE /swing/author/{handle}`, `POST /swing/recompute`, `GET /swing/collector/status`, `POST /swing/collector/run`, `POST /swing/collector/forget-session`. Tables (migration 0004): `signal_authors`, `signals`, `signal_calls`, `call_outcomes`. Frontend: `/swing`, `/swing/author/{handle}`, Swing calls tab on stocks. Scheduler jobs `swing_collect` (every 30 min, only if `SWING_LIST_URL` is set) and `swing_outcomes`. Make targets: `swing-install`, `swing-login`, `swing-collect`, `swing-test`. Chat tool `swing_mentions`.
+
+## Phase 14: IPOs (`app/ipo/`, `config/ipo_sources.yaml`)
+
+`GET /ipo/overview|study|{id}|sources/check|collector/status`, `POST /ipo/sync|backfill|{id}/refresh|ingest|gmp|collector/run`, `PATCH /ipo/{id}`. Tables (migration 0005): `ipos`, `ipo_gmp`, `ipo_posts`, `ipo_news`. Frontend: `/ipo`, `/ipo/{id}`, `components/IpoCharts.tsx` (GMP+buzz chart, since-listing chart, sparkline, scatter). Scheduler jobs `ipo_gmp`, `ipo_backfill`, `ipo_x` (`IPO_X_ENABLED`). Make targets: `ipo-check`, `ipo-test`. The extension sends posts seen on `x.com/search` to `/ipo/ingest`. `collector.cjs page` renders a public page (no login) for sites that build tables with JavaScript; `collect --allow-empty` accepts a search with X's own "No results" message.
