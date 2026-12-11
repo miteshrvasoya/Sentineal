@@ -133,7 +133,7 @@ def test_your_own_records_win_and_a_quantity_mismatch_is_reported(db):
     db.commit()
     p = pf.summarize(db)
     r = p["positions"][0]
-    assert r["source"] == "records" and r["qty"] == 8 and r["avg_cost"] == 100 and p["broker"]["mismatches"] == [{"symbol": "RELIANCE", "records_qty": 8, "broker_qty": 10}]
+    assert r["source"] == "records" and r["qty"] == 8 and r["avg_cost"] == 100 and p["broker"]["mismatches"] == [{"symbol": "RELIANCE", "records_qty": 8, "broker_qty": 10, "member": "Me"}]
     assert any("disagree" in c["title"] for c in p["checkup"]) and p["summary"]["annual_return"] is not None
 
 

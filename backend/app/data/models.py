@@ -178,6 +178,15 @@ class SchedulerRun(Base):
     error: Mapped[str] = mapped_column(Text, default="")
 
 
+class Member(Base):
+    """A person whose investments are tracked (you, a parent, a spouse...). Id 1 is always "Me"."""
+    __tablename__ = "members"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(40), unique=True)
+    env_key: Mapped[str] = mapped_column(String(20), default="")             # Angel One keys in .env are ANGEL_<ENV_KEY>_API_KEY etc.; blank = the default ANGEL_* keys
+    created: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
 class PortfolioTxn(Base):
     """One buy or sell the user made. Positions, average cost and profit are always derived from these rows."""
     __tablename__ = "portfolio_txns"
@@ -190,11 +199,13 @@ class PortfolioTxn(Base):
     date: Mapped[str] = mapped_column(String(10), index=True)       # YYYY-MM-DD
     note: Mapped[str] = mapped_column(Text, default="")
     created: Mapped[int] = mapped_column(BigInteger, default=0)
+    member_id: Mapped[int] = mapped_column(Integer, default=1, index=True)
 
 
 class BrokerHolding(Base):
     """Latest snapshot of what a broker says you hold (read-only import). Replaced wholesale on every sync."""
     __tablename__ = "broker_holdings"
+    member_id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
     source: Mapped[str] = mapped_column(String(16), primary_key=True)        # angelone
     symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
     exchange: Mapped[str] = mapped_column(String(8), default="NSE")

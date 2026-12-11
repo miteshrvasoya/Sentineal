@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -44,7 +45,29 @@ def _key(t: PortfolioTxn) -> tuple:
 
 
 def replay(txns: list[PortfolioTxn]) -> dict[str, Pos]:
-    """Apply transactions in date order. Raises PortfolioError if a sale exceeds the shares held at that moment."""
+    """Every member's trades replayed separately (one person's sale never uses another's shares), then added together per stock."""
+    by: dict[int, list[PortfolioTxn]] = defaultdict(list)
+    for t in txns:
+        by[t.member_id or 1].append(t)
+    return merge([replay_one(v) for v in by.values()])
+
+
+def merge(parts: list[dict[str, Pos]]) -> dict[str, Pos]:
+    out: dict[str, Pos] = {}
+    for part in parts:
+        for s, p in part.items():
+            o = out.setdefault(s, Pos(s))
+            o.qty += p.qty
+            o.cost += p.cost
+            o.realised += p.realised
+            o.bought += p.bought
+            o.sold += p.sold
+            o.first_buy = min([d for d in (o.first_buy, p.first_buy) if d], default=None)
+    return out
+
+
+def replay_one(txns: list[PortfolioTxn]) -> dict[str, Pos]:
+    """Apply one person's transactions in date order. Raises PortfolioError if a sale exceeds the shares held at that moment."""
     pos: dict[str, Pos] = {}
     for t in sorted(txns, key=_key):
         p = pos.setdefault(t.symbol, Pos(t.symbol))
@@ -141,37 +164,51 @@ def tracked_symbols(db: Session) -> list[str]:
     return list(dict.fromkeys(get_watchlist(db) + holding_symbols(db)))
 
 
-def broker_only(db: Session, txns: list[PortfolioTxn] | None = None) -> list[BrokerHolding]:
-    """Broker holdings for stocks that have NO entries in your own records (so they have no purchase date)."""
+def broker_only(db: Session, txns: list[PortfolioTxn] | None = None, member: int | None = None) -> list[BrokerHolding]:
+    """Broker holdings for stocks that person has NO entries for in their own records (so they have no purchase date)."""
     txns = list(db.scalars(select(PortfolioTxn))) if txns is None else txns
-    have = {t.symbol for t in txns}
-    return [b for b in db.scalars(select(BrokerHolding)) if b.symbol not in have]
+    have = {(t.member_id or 1, t.symbol) for t in txns}
+    return [b for b in db.scalars(select(BrokerHolding)) if (b.member_id or 1, b.symbol) not in have and (member is None or (b.member_id or 1) == member)]
 
 
-def adopt_broker(db: Session, on: str) -> int:
+def adopt_broker(db: Session, on: str, member: int | None = None) -> int:
     """Turn broker-only holdings into purchases in your own records, dated `on` (the real purchase date is unknown to the broker feed)."""
     import time
     items = [PortfolioTxn(symbol=b.symbol, side="buy", qty=b.qty, price=b.avg_price, fees=0.0, date=on, note="From Angel One holdings (purchase date is approximate)",
-                          created=int(time.time())) for b in broker_only(db)]
+                          created=int(time.time()), member_id=b.member_id or 1) for b in broker_only(db, member=member)]
     validate_new(list(db.scalars(select(PortfolioTxn))), items)
     db.add_all(items)
     db.commit()
     return len(items)
 
 
-def summarize(db: Session) -> dict[str, Any]:
-    txns = list(db.scalars(select(PortfolioTxn)))
-    pos = replay(txns)
+def summarize(db: Session, member: int | None = None) -> dict[str, Any]:
+    """One family member's portfolio, or (member=None) everyone's added together."""
+    from app import members as mb
+    mids = mb.ids(db, member)
+    mnames = mb.names(db)
+    txns = [t for t in db.scalars(select(PortfolioTxn)) if (t.member_id or 1) in mids]
+    per = {m: replay_one([t for t in txns if (t.member_id or 1) == m]) for m in mids}
+    pos = merge(list(per.values()))
     ledger_open = sorted(s for s, p in pos.items() if p.qty > EPS)
-    bro = list(db.scalars(select(BrokerHolding)))
-    bonly = {b.symbol: b for b in broker_only(db, txns)}
+    bro = [b for b in db.scalars(select(BrokerHolding)) if (b.member_id or 1) in mids]
+    bo_rows = broker_only(db, txns, member)
+    bonly: dict[str, Any] = {}
+    for b in bo_rows:
+        if b.symbol in bonly:
+            a = bonly[b.symbol]
+            a.avg_price = (a.qty * a.avg_price + b.qty * b.avg_price) / (a.qty + b.qty)
+            a.qty += b.qty
+        else:
+            bonly[b.symbol] = SimpleNamespace(symbol=b.symbol, qty=b.qty, avg_price=b.avg_price)
     mismatches = []
-    ledger_syms = {t.symbol for t in txns}
+    ledger_pairs = {(t.member_id or 1, t.symbol) for t in txns}
     for b in bro:
-        if b.symbol in ledger_syms:
-            have = pos[b.symbol].qty if b.symbol in pos else 0.0
+        m = b.member_id or 1
+        if (m, b.symbol) in ledger_pairs:
+            have = per[m][b.symbol].qty if b.symbol in per[m] else 0.0
             if abs(have - b.qty) > 1e-6:
-                mismatches.append({"symbol": b.symbol, "records_qty": have, "broker_qty": b.qty})
+                mismatches.append({"symbol": b.symbol, "records_qty": have, "broker_qty": b.qty, "member": mnames.get(m, "")})
     all_syms = sorted(set(ledger_open) | set(bonly))
     prices = _last_prices(db, sorted(set(pos) | set(bonly)))
     sectors, names = _sectors(sorted(set(pos) | set(bonly))), _names(sorted(set(pos) | set(bonly)))
@@ -198,6 +235,15 @@ def summarize(db: Session) -> dict[str, Any]:
         else:
             row["stale_days"] = None
         rows.append(row)
+    holders: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for m in mids:
+        for sym, p in per[m].items():
+            if p.qty > EPS:
+                holders[sym].append({"member": mnames.get(m, ""), "qty": p.qty})
+    for b in bo_rows:
+        holders[b.symbol].append({"member": mnames.get(b.member_id or 1, ""), "qty": b.qty})
+    for r in rows:
+        r["holders"] = holders.get(r["symbol"], [])
     valued = [r for r in rows if r["value"] is not None]
     value = sum(r["value"] for r in valued)
     invested = sum(r["invested"] for r in rows)
@@ -231,10 +277,37 @@ def summarize(db: Session) -> dict[str, Any]:
         "positions": sorted(rows, key=lambda r: -(r["value"] or 0)),
         "allocation": {"by_sector": sorted(({"sector": k, "weight": v / value, "value": v} for k, v in by_sector.items()), key=lambda x: -x["weight"]) if value > EPS else []},
         "closed": closed,
+        "members": member_breakdown(mids, mnames, per, bo_rows, prices),
+        "viewing": {"member": member, "name": mnames[member] if member is not None else "Everyone"},
         "broker": {"connected": bool(bro), "synced_at": max((b.synced_at for b in bro), default=None), "count": len(bro), "only": sorted(bonly), "mismatches": mismatches},
     }
     out["checkup"] = checkup(db, out)
     return out
+
+
+def member_breakdown(mids: list[int], mnames: dict[int, str], per: dict[int, dict[str, Pos]], bo_rows: list[BrokerHolding], prices: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """Value and profit per person, so a family view shows who holds what share of the total."""
+    out = []
+    for m in mids:
+        value = invested = 0.0
+        n = 0
+        items = [(s, p.qty, p.cost) for s, p in per[m].items() if p.qty > EPS] + [(b.symbol, b.qty, b.qty * b.avg_price) for b in bo_rows if (b.member_id or 1) == m]
+        for sym, qty, cost in items:
+            n += 1
+            q = prices.get(sym)
+            if q:
+                value += qty * q["price"]
+                invested += cost
+        out.append({"id": m, "name": mnames.get(m, ""), "holdings": n, "value": value, "invested": invested, "pl": value - invested,
+                    "pl_pct": (value - invested) / invested if invested > EPS else None})
+    tot = sum(x["value"] for x in out)
+    for x in out:
+        x["share"] = x["value"] / tot if tot > EPS else None
+    return out
+
+
+def mnames_in(summ: dict[str, Any]) -> list[str]:
+    return [m["name"] for m in summ.get("members", [])]
 
 
 def checkup(db: Session, summ: dict[str, Any]) -> list[dict[str, Any]]:
@@ -265,7 +338,7 @@ def checkup(db: Session, summ: dict[str, Any]) -> list[dict[str, Any]]:
         add("medium", f"{len(losers)} holding{'s are' if len(losers) > 1 else ' is'} down more than 25%", "Review why you bought: has the reason changed, or is it a temporary dip? " +
             "Selling only to avoid a loss, or holding only to avoid admitting one, are both common mistakes.", [r["symbol"] for r in losers])
     for m in summ.get("broker", {}).get("mismatches", []):
-        add("medium", f"Your records and Angel One disagree about {m['symbol']}", f"Your records say {m['records_qty']:g} shares, Angel One says {m['broker_qty']:g}. "
+        add("medium", f"Your records and Angel One disagree about {m['symbol']}", f"{m['member'] + ': ' if m.get('member') and len(mnames_in(summ)) > 1 else ''}Your records say {m['records_qty']:g} shares, Angel One says {m['broker_qty']:g}. "
             "Check for a missing purchase or sale in your records (or a trade made after the last sync).", [m["symbol"]])
     nodate = [r["symbol"] for r in rows if r.get("needs_date")]
     if nodate:
@@ -291,10 +364,12 @@ def checkup(db: Session, summ: dict[str, Any]) -> list[dict[str, Any]]:
     return sorted(items, key=lambda i: order[i["level"]])
 
 
-def history(db: Session, max_points: int = 500) -> dict[str, Any]:
-    """Daily value of the holdings vs the money put in, using stored prices."""
+def history(db: Session, max_points: int = 500, member: int | None = None) -> dict[str, Any]:
+    """Daily value of the holdings vs the money put in, using stored prices (one member, or everyone added together)."""
+    from app import members as mb
     from app.data.analysis import close_series
-    txns = sorted(db.scalars(select(PortfolioTxn)), key=_key)
+    mids = mb.ids(db, member)
+    txns = sorted((t for t in db.scalars(select(PortfolioTxn)) if (t.member_id or 1) in mids), key=_key)
     if not txns:
         return {"points": []}
     start = pd.Timestamp(txns[0].date)

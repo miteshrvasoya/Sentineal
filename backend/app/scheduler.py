@@ -217,18 +217,24 @@ def default_jobs(db_factory: Callable) -> list[JobSpec]:  # type: ignore[type-ar
 
     async def sync_holdings() -> dict:
         from app import broker
+        from app import members as mb
         from app.api.routes_broker import refresh_holding_data
         from app.api.routes_fund import get_fund_provider
-        from app.deps import get_angel, get_router
+        from app.deps import get_router
         from app.portfolio import holding_symbols
-        angel = get_angel()
-        if not angel.is_configured():
-            return {"skipped": "Angel One is not connected"}
+        out: dict = {}
         with db_factory() as db:
-            res = await broker.sync(db, angel)
-            if res.get("ok"):
-                res["data"] = await refresh_holding_data(db, holding_symbols(db), get_router(), get_fund_provider())
-        return res
+            for m in mb.all_members(db):
+                angel = mb.angel_for(m)
+                if angel.is_configured():
+                    out[m.name] = await broker.sync(db, angel, m.id)
+            if not out:
+                return {"skipped": "Angel One is not connected"}
+            if any(x.get("ok") for x in out.values()):
+                data = await refresh_holding_data(db, holding_symbols(db), get_router(), get_fund_provider())
+                for x in out.values():
+                    x["data"] = data
+        return out.get("Me") or out
 
     async def swing_collect() -> dict:
         from app.deps import get_router

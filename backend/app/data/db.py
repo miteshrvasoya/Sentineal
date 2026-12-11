@@ -39,9 +39,39 @@ def init_engine(url: str | None = None) -> Engine:
     from app.data import models  # noqa: F401  (register tables)
     if url.startswith("sqlite"):
         Base.metadata.create_all(_engine)            # zero-setup local use and tests
+        sqlite_upgrade(_engine)                      # a database file from an older version gets the new columns, keeping its data
     else:
         migrate(_engine)                             # a server database is managed by Alembic migrations
     return _engine
+
+
+def sqlite_upgrade(engine: Engine) -> None:
+    """Add columns that newer versions expect to tables an older SQLite file already has (create_all never alters tables).
+    Never drops or rewrites data, except the one table whose primary key grew (broker_holdings), which is copied across."""
+    from sqlalchemy import inspect, text
+    insp = inspect(engine)
+    have = set(insp.get_table_names())
+    with engine.begin() as c:
+        if "broker_holdings" in have and "member_id" not in {x["name"] for x in insp.get_columns("broker_holdings")}:
+            c.execute(text("ALTER TABLE broker_holdings RENAME TO broker_holdings_old"))
+            Base.metadata.tables["broker_holdings"].create(c)
+            c.execute(text("INSERT INTO broker_holdings (member_id, source, symbol, exchange, isin, qty, avg_price, ltp, synced_at) "
+                           "SELECT 1, source, symbol, exchange, isin, qty, avg_price, ltp, synced_at FROM broker_holdings_old"))
+            c.execute(text("DROP TABLE broker_holdings_old"))
+    insp = inspect(engine)
+    with engine.begin() as c:
+        for t in Base.metadata.sorted_tables:
+            if t.name not in have:
+                continue
+            cols = {x["name"] for x in insp.get_columns(t.name)}
+            for col in t.columns:
+                if col.name in cols:
+                    continue
+                d = col.default.arg if col.default is not None and getattr(col.default, "is_scalar", False) else None
+                if d is None:
+                    d = None if col.nullable else (0 if col.type.python_type in (int, float) else "")
+                lit = "NULL" if d is None else (repr(d) if isinstance(d, (int, float)) else "'" + str(d).replace("'", "''") + "'")
+                c.execute(text(f'ALTER TABLE "{t.name}" ADD COLUMN "{col.name}" {col.type.compile(engine.dialect)}{"" if col.nullable else " NOT NULL"} DEFAULT {lit}'))
 
 
 def migrate(engine: Engine) -> None:

@@ -29,8 +29,8 @@ def missing_fields(creds: dict[str, str]) -> list[str]:
     return [names[k] for k, v in creds.items() if not v]
 
 
-def status(db: Session, angel) -> dict[str, Any]:  # type: ignore[no-untyped-def]
-    rows = list(db.scalars(select(BrokerHolding).where(BrokerHolding.source == SOURCE)))
+def status(db: Session, angel, member_id: int = 1) -> dict[str, Any]:  # type: ignore[no-untyped-def]
+    rows = list(db.scalars(select(BrokerHolding).where(BrokerHolding.source == SOURCE, BrokerHolding.member_id == member_id)))
     return {"configured": angel.is_configured(), "missing": missing_fields(angel.creds), "steps": SETUP_STEPS, "holdings": len(rows),
             "last_sync": max((r.synced_at for r in rows), default=None), "read_only": True}
 
@@ -43,10 +43,10 @@ def friendly(e: Exception) -> str:
     return msg[:300]
 
 
-def store(db: Session, holdings: list[dict]) -> dict[str, Any]:
-    """Replace the stored snapshot and report what changed since the last sync."""
+def store(db: Session, holdings: list[dict], member_id: int = 1) -> dict[str, Any]:
+    """Replace one member's stored snapshot and report what changed since the last sync."""
     now = int(time.time())
-    old = {r.symbol: r for r in db.scalars(select(BrokerHolding).where(BrokerHolding.source == SOURCE))}
+    old = {r.symbol: r for r in db.scalars(select(BrokerHolding).where(BrokerHolding.source == SOURCE, BrokerHolding.member_id == member_id))}
     new = {h["symbol"]: h for h in holdings}
     added = sorted(set(new) - set(old))
     removed = sorted(set(old) - set(new))
@@ -55,12 +55,12 @@ def store(db: Session, holdings: list[dict]) -> dict[str, Any]:
         db.delete(r)
     db.flush()
     for h in holdings:
-        db.add(BrokerHolding(source=SOURCE, symbol=h["symbol"], exchange=h["exchange"], isin=h["isin"], qty=h["qty"], avg_price=h["avg_price"], ltp=h["ltp"], synced_at=now))
+        db.add(BrokerHolding(member_id=member_id, source=SOURCE, symbol=h["symbol"], exchange=h["exchange"], isin=h["isin"], qty=h["qty"], avg_price=h["avg_price"], ltp=h["ltp"], synced_at=now))
     db.commit()
     return {"count": len(holdings), "added": added, "removed": removed, "changed": changed, "synced_at": now}
 
 
-async def sync(db: Session, angel) -> dict[str, Any]:  # type: ignore[no-untyped-def]
+async def sync(db: Session, angel, member_id: int = 1) -> dict[str, Any]:  # type: ignore[no-untyped-def]
     if not angel.is_configured():
         return {"ok": False, "configured": False, "missing": missing_fields(angel.creds), "steps": SETUP_STEPS,
                 "message": "Angel One is not connected yet. Add your SmartAPI details to .env (steps below)."}
@@ -68,4 +68,4 @@ async def sync(db: Session, angel) -> dict[str, Any]:  # type: ignore[no-untyped
         holdings = await angel.fetch_holdings()
     except ProviderError as e:
         return {"ok": False, "configured": True, "message": friendly(e)}
-    return {"ok": True, "configured": True, **store(db, holdings)}
+    return {"ok": True, "configured": True, **store(db, holdings, member_id)}
