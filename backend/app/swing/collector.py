@@ -96,10 +96,25 @@ def command(mode: str, url: str = "", max_posts: int = 150, headless: bool = Fal
     return args
 
 
+def _run_blocking(args: list[str]) -> tuple[bytes, bytes]:
+    import subprocess
+    p = subprocess.run(args, capture_output=True, cwd=str(TOOL), timeout=RUN_TIMEOUT, check=False)  # noqa: S603
+    return p.stdout, p.stderr
+
+
+async def run_process(args: list[str]) -> tuple[bytes, bytes]:
+    """Run a program and wait for it, in a worker thread. (asyncio's own subprocess support does not exist on the Windows event loop that
+    uvicorn's reloader uses, and raises NotImplementedError there.) Raises FileNotFoundError or TimeoutError."""
+    import subprocess
+    try:
+        return await asyncio.to_thread(_run_blocking, args)
+    except subprocess.TimeoutExpired:
+        raise TimeoutError from None
+
+
 async def default_runner(args: list[str]) -> dict[str, Any]:
     try:
-        p = await asyncio.create_subprocess_exec(*args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, cwd=str(TOOL))
-        out, err = await asyncio.wait_for(p.communicate(), RUN_TIMEOUT)
+        out, err = await run_process(args)
     except FileNotFoundError:
         return {"ok": False, "error": "node_missing", "detail": "Node.js is not installed"}
     except TimeoutError:

@@ -63,10 +63,10 @@ def expand(url: str, today: date | None = None, years: int = 3) -> list[str]:
 
 async def browser_html(url: str) -> str:
     """Public page rendered in a real (not logged-in) browser: for sites that fill their tables with JavaScript."""
-    from app.swing import collector as col
-    p = await asyncio.create_subprocess_exec("node", str(col.TOOL / "collector.cjs"), "page", "--url", url, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, cwd=str(col.TOOL))
-    out, _ = await asyncio.wait_for(p.communicate(), 90)
     import json
+
+    from app.swing import collector as col
+    out, _ = await col.run_process(["node", str(col.TOOL / "collector.cjs"), "page", "--url", url])
     d = json.loads(out.decode().splitlines()[-1])
     if not d.get("ok"):
         raise RuntimeError(d.get("error") or "browser render failed")
