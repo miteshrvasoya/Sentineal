@@ -6,6 +6,7 @@ import SearchBox from "./SearchBox";
 import ThemeToggle from "./ThemeToggle";
 import TourMenu, { WhatsNewBanner } from "./TourMenu";
 import Watchlist from "./Watchlist";
+import ActivityTray from "./ActivityTray";
 
 const link = "text-sm font-medium hover:underline";
 
@@ -48,6 +49,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <aside data-tour="watchlist" className="border-b border-slate-200 p-3 dark:border-slate-800 md:w-60 md:border-b-0 md:border-r"><Watchlist /></aside>
         <main className="flex-1 p-4">{children}</main>
       </div>
+      <ActivityTray />
       <footer role="note" data-tour="disclaimer" className="border-t border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
         Educational tool, not investment advice. Data may be delayed or wrong. Investing can lose money. No score or idea here is a guarantee.
       </footer>

@@ -87,6 +87,7 @@ export const api = {
   runModels: (symbol: string, body: { models: string[]; horizon: number; evaluate: boolean; mode: string; fast: boolean; levels: number[]; ensemble: boolean }) =>
     postJson<Job>(`/models/${encodeURIComponent(symbol)}/run`, body),
   job: (id: string) => get<Job>(`/jobs/${id}`),
+  jobsActive: () => get<Job[]>("/jobs/active"),
   analysis: (symbol: string, horizon: number) => get<AnalysisResp>(`/analysis/${encodeURIComponent(symbol)}?horizon=${horizon}`),
   evaluation: (symbol: string, horizon: number) => get<EvalResp>(`/models/${encodeURIComponent(symbol)}/evaluation?horizon=${horizon}`),
   seasonality: (symbol: string) => get<Seasonality>(`/analysis/seasonality/${encodeURIComponent(symbol)}`),
@@ -146,7 +147,7 @@ export const api = {
   ipoStudy: (years = 2, segment = "all") => get<IpoStudy>(`/ipo/study?years=${years}&segment=${segment}`),
   ipo: (id: number) => get<IpoDetail>(`/ipo/${id}`),
   ipoSync: () => post<{ lists: { rows: number; new: number; report: IpoSourceReport[] }; gmp: { readings: number; new_ipos: number; report: IpoSourceReport[] }; linked: number }>("/ipo/sync"),
-  ipoBackfill: () => post<IpoBackfill>("/ipo/backfill"),
+  ipoBackfill: (untilDone = false) => post<IpoBackfill>(`/ipo/backfill${untilDone ? "?until_done=true" : ""}`),
   ipoRefresh: (id: number) => post<Record<string, unknown>>(`/ipo/${id}/refresh`),
   ipoCheck: () => get<{ list: IpoSourceReport[]; gmp: IpoSourceReport[] }>("/ipo/sources/check"),
   ipoGmp: (body: { ipo_id?: number; day?: string; gmp?: number; text?: string }) => postJson<{ added: number }>("/ipo/gmp", body),
@@ -281,6 +282,7 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
 export type ModelInfo = { name: string; kind: string; group: string; description: string; experimental: boolean; baseline: boolean;
   available: boolean; unavailable_reason: string | null; needs: string | null };
 export type Job = {
+  label?: string; detail?: string;
   id: string; kind: string; symbol: string; status: "queued" | "running" | "done" | "failed"; progress: number; duration_s: number | null;
   error: string | null; result: null | { evaluated: boolean; warnings: string[]; elapsed_s: number; models: string[];
     walk_forward: null | { mode: string; forecasts: number; min_train: number; refit_every: number; stride: number } };

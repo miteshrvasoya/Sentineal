@@ -1,6 +1,7 @@
 """IPO module API: the IPO list with GMP, one IPO in depth, the cross-IPO study, and every way of adding data (sites, X, paste)."""
 from __future__ import annotations
 
+import asyncio
 import time
 from datetime import date, timedelta
 from typing import Any
@@ -12,9 +13,10 @@ from sqlalchemy.orm import Session
 
 from app.api.routes_fund import clean, get_fund_provider, load_fundamentals
 from app.config import get_settings
+from app.data import jobs
 from app.data.db import get_session
 from app.data.models import Ipo, IpoGmp, IpoNews, IpoPost
-from app.deps import get_router
+from app.deps import _session_ctx, get_router
 from app.ipo import analysis as an
 from app.ipo import posts as po
 from app.ipo import service as svc
@@ -74,7 +76,9 @@ async def x_run(db: Session = Depends(get_session)) -> dict:
     def handle(posts: list[dict[str, Any]], now: int) -> dict[str, Any]:
         return {"ipo": ipo.name, **po.ingest(db, posts, "browser", ipo_id, now)}
 
-    out = await col.run_collect(db, url=svc.search_url(q), handler=handle, allow_empty=True, force_interval=False)
+    async with jobs.tracked(_session_ctx, "ipo_x", ipo.name[:30]) as progress:
+        progress(None, f"Searching X for {ipo.name} (about a minute)")
+        out = await col.run_collect(db, url=svc.search_url(q), handler=handle, allow_empty=True, force_interval=False)
     if out.get("ok"):
         ipo.x_searched_at = int(time.time())
         db.commit()
@@ -92,23 +96,28 @@ async def check_sources(db: Session = Depends(get_session)) -> dict:
 
 @router.post("/ipo/sync")
 async def sync(db: Session = Depends(get_session)) -> dict:
-    a = await svc.sync_lists(db)
-    b = await svc.sync_gmp(db)
-    return {"lists": a, "gmp": b, "linked": svc.link_symbols(db)}
+    async with jobs.tracked(_session_ctx, "ipo_sync") as progress:
+        progress(0.05, "Reading the IPO calendars")
+        a = await svc.sync_lists(db)
+        progress(0.55, "Reading today's GMP")
+        b = await svc.sync_gmp(db)
+        progress(0.9, "Linking IPOs to their stocks")
+        return {"lists": a, "gmp": b, "linked": svc.link_symbols(db)}
 
 
-@router.post("/ipo/backfill")
-async def backfill(budget: int = Query(40, ge=5, le=120), years: int = Query(2, ge=1, le=5), db: Session = Depends(get_session), r=Depends(get_router)) -> dict:  # type: ignore[no-untyped-def]
-    """Fill history for listed IPOs of the last `years`: stock link, prices, news. Works in time-boxed batches; call again until nothing remains."""
+async def run_backfill(db: Session, r, budget: int, years: int, progress=None) -> dict:  # type: ignore[no-untyped-def]
+    """One time-boxed batch of history filling. `progress(p, message)` is told how far it got."""
     t0 = time.monotonic()
     cutoff = (date.today() - timedelta(days=365 * years)).isoformat()
     svc.link_symbols(db)
     todo = [i for i in db.scalars(select(Ipo)) if svc.status_of(i) == "listed" and (i.listing_date or i.close_date or "") >= cutoff]
     todo.sort(key=lambda i: i.listing_date or "", reverse=True)
     done_prices = done_news = errors = 0
-    for i in todo:
+    for k, i in enumerate(todo):
         if time.monotonic() - t0 > budget:
             break
+        if progress:
+            progress(k / max(len(todo), 1), f"{k + 1} of {len(todo)}: {i.name[:40]}")
         if i.symbol and svc.track(db, i).empty:
             df = await svc.ensure_track(db, r, i)
             done_prices += int(not df.empty)
@@ -116,6 +125,7 @@ async def backfill(budget: int = Query(40, ge=5, le=120), years: int = Query(2, 
             try:
                 await svc.fetch_news(db, i)
                 done_news += 1
+                await asyncio.sleep(1.5)                                  # Google News allows about 10 requests a minute
             except Exception:  # noqa: BLE001  (rate limit or network: try again next batch)
                 errors += 1
                 i.news_fetched_at = 0
@@ -123,6 +133,20 @@ async def backfill(budget: int = Query(40, ge=5, le=120), years: int = Query(2, 
     remaining_prices = sum(1 for i in todo if i.symbol and svc.track(db, i).empty)
     return {"ipos": len(todo), "prices_added": done_prices, "news_fetched": done_news, "errors": errors, "remaining_news": remaining_news, "remaining_prices": remaining_prices,
             "done": remaining_news == 0 and remaining_prices == 0, "seconds": round(time.monotonic() - t0, 1)}
+
+
+@router.post("/ipo/backfill")
+async def backfill(budget: int = Query(40, ge=5, le=120), years: int = Query(2, ge=1, le=5), until_done: bool = Query(False), db: Session = Depends(get_session), r=Depends(get_router)) -> dict:  # type: ignore[no-untyped-def]
+    """Fill history for listed IPOs of the last `years`: stock link, prices, news. By default one time-boxed batch; with until_done it keeps going (up to 20 minutes) with a progress bar."""
+    async with jobs.tracked(_session_ctx, "ipo_backfill") as progress:
+        progress(0.01, "Starting")
+        out = await run_backfill(db, r, budget, years, progress)
+        t0 = time.monotonic()
+        while until_done and not out["done"] and time.monotonic() - t0 < 1200 and (out["prices_added"] + out["news_fetched"]) > 0:
+            total = max(out["ipos"] * 2, 1)
+            progress(1 - (out["remaining_news"] + out["remaining_prices"]) / total, f"{out['remaining_news']} news and {out['remaining_prices']} price histories left")
+            out = await run_backfill(db, r, budget, years, progress)
+        return out
 
 
 @router.get("/ipo/{ipo_id}")
@@ -152,21 +176,26 @@ async def detail(ipo_id: int, db: Session = Depends(get_session)) -> dict:
 async def refresh(ipo_id: int, db: Session = Depends(get_session), r=Depends(get_router)) -> dict:  # type: ignore[no-untyped-def]
     i = _ipo(db, ipo_id)
     out: dict[str, Any] = {}
-    if not i.symbol:
-        i.symbol = svc.resolve_symbol(i.key)
-        db.commit()
-    if i.symbol:
-        out["prices"] = int(not (await svc.ensure_track(db, r, i)).empty)
+    async with jobs.tracked(_session_ctx, "ipo_refresh", i.name[:30]) as progress:
+        if not i.symbol:
+            progress(0.05, "Finding the stock")
+            i.symbol = svc.resolve_symbol(i.key)
+            db.commit()
+        if i.symbol:
+            progress(0.2, "Fetching prices since listing")
+            out["prices"] = int(not (await svc.ensure_track(db, r, i)).empty)
+            progress(0.5, "Fetching company numbers")
+            try:
+                await load_fundamentals(db, get_fund_provider(), i.symbol)
+                out["fundamentals"] = True
+            except Exception as e:  # noqa: BLE001
+                out["fundamentals"] = False
+                out["fundamentals_error"] = str(e)[:120]
+        progress(0.8, "Fetching news")
         try:
-            await load_fundamentals(db, get_fund_provider(), i.symbol)
-            out["fundamentals"] = True
+            out["news"] = await svc.fetch_news(db, i)
         except Exception as e:  # noqa: BLE001
-            out["fundamentals"] = False
-            out["fundamentals_error"] = str(e)[:120]
-    try:
-        out["news"] = await svc.fetch_news(db, i)
-    except Exception as e:  # noqa: BLE001
-        out["news_error"] = str(e)[:120]
+            out["news_error"] = str(e)[:120]
     return out
 
 

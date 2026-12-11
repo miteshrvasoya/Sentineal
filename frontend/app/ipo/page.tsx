@@ -99,7 +99,7 @@ function Data({ cov, x, xEnabled }: { cov: { ipos: number; listed: number; linke
   const sync = useMutation({ mutationFn: api.ipoSync, onSuccess: refresh });
   const [bf, setBf] = useState<{ remaining: number; log: string } | null>(null);
   const backfill = useMutation({
-    mutationFn: async () => { let r = await api.ipoBackfill(); for (let i = 0; i < 40 && !r.done && r.news_fetched + r.prices_added > 0; i++) { setBf({ remaining: r.remaining_news + r.remaining_prices, log: `${r.remaining_news} news and ${r.remaining_prices} price histories left…` }); refresh(); r = await api.ipoBackfill(); } return r; },
+    mutationFn: () => api.ipoBackfill(true),
     onSuccess: (r) => { setBf({ remaining: r.remaining_news + r.remaining_prices, log: r.done ? "Done." : `Paused with ${r.remaining_news} news and ${r.remaining_prices} price histories left (a site may be limiting requests). Run again later.` }); refresh(); },
   });
   const check = useMutation({ mutationFn: api.ipoCheck });

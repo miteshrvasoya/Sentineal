@@ -37,8 +37,13 @@ function Capture() {
         <p className="text-sm text-slate-600 dark:text-slate-400">Free, and the safest way to capture X: it only reads the posts you scroll past, nothing logs in for you. Open <code>chrome://extensions</code>, switch on Developer mode, press <b>Load unpacked</b> and choose the <code>extension</code> folder of this project. Click its icon, switch capture on, then scroll your private X List. Posts appear here within seconds.</p>
         <p className="mt-1 text-xs text-slate-500">Posts captured live are <b>prospective</b>: they count toward the statistics. Anything you scroll back through is <b>retrospective</b>: shown, but it cannot prove skill.</p>
       </section>
+      <section data-tour="swing-sync" className={card}>
+        <h2 className="text-lg font-semibold">1b. Browser sync (uses the Chrome you are already logged in to)</h2>
+        <p className="text-sm text-slate-600 dark:text-slate-400">No second window and no second login. Open the extension&apos;s icon and switch on <b>Browser sync</b>. Every few minutes the app may ask that Chrome to open your List (<code>SWING_LIST_URL</code> in <code>.env</code>) or an IPO search (<code>IPO_X_ENABLED=true</code>) in a <b>background tab</b>, read it once and close it. It follows the same limits as the logged-in collector below: at most one read per 30 minutes in market hours, and it stops and waits after any login wall, rate limit or challenge. Chrome must be open for it to run.</p>
+        <p className="mt-1 text-xs text-slate-500">This replaces the separate browser window for most people. X still forbids automation, and this is your own account in your own browser, so the risk falls on that account.</p>
+      </section>
       <section data-tour="swing-browser" className={card}>
-        <h2 className="text-lg font-semibold">2. Logged-in browser collector (optional, higher risk)</h2>
+        <h2 className="text-lg font-semibold">2. Separate logged-in browser window (optional, higher risk)</h2>
         <p className="text-sm text-slate-600 dark:text-slate-400">A separate Chrome window with its own profile reads <b>one private X List</b> on a schedule. <b>X&apos;s terms forbid automated collection, and the account you log in with can be limited or suspended: use a secondary account.</b> It is read-only, paces itself like a person, and stops for good measure at the first sign of a block. It never tries to get around one.</p>
         {c && (
           <ul className="mt-2 space-y-0.5 text-sm">

@@ -114,9 +114,44 @@ def delete_author(handle: str, db: Session = Depends(get_session)) -> dict:
 
 @router.post("/swing/recompute")
 async def recompute(full: bool = False, db: Session = Depends(get_session), r=Depends(get_router)) -> dict:  # type: ignore[no-untyped-def]
-    if full:
-        ing.reextract(db)
-    return await svc.after_ingest(db, r, full=full)
+    async with jobs.tracked(_session_ctx, "swing_recompute") as progress:
+        if full:
+            progress(0.1, "Re-reading every post")
+            ing.reextract(db)
+        progress(0.4, "Fetching prices and scoring calls")
+        return await svc.after_ingest(db, r, full=full)
+
+
+class BrowserReport(BaseModel):
+    task_id: str
+    ok: bool = False
+    blocked: bool = False
+    reason: str | None = None
+    detail: str | None = None
+    seen: int = 0
+    posts: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
+
+
+def _token_ok(request: Request) -> None:
+    token = get_settings().swing_ingest_token
+    if token and request.headers.get("X-QL-Token") != token:
+        raise HTTPException(401, "Wrong or missing secret (SWING_INGEST_TOKEN).")
+
+
+@router.get("/swing/browser/next")
+def browser_next(request: Request, db: Session = Depends(get_session)) -> dict:
+    """Polled by the Chrome extension: the next page to open in YOUR browser, under the same safety limits as the other collector."""
+    _token_ok(request)
+    return col.browser_next(db)
+
+
+@router.post("/swing/browser/report")
+async def browser_report(body: BrowserReport, request: Request, db: Session = Depends(get_session), r=Depends(get_router)) -> dict:  # type: ignore[no-untyped-def]
+    _token_ok(request)
+    out = col.browser_report(db, body.task_id, body.model_dump(exclude={"task_id"}))
+    if out.get("calls"):
+        out.update(await svc.after_ingest(db, r))
+    return out
 
 
 @router.get("/swing/collector/status")
@@ -133,6 +168,7 @@ async def collector_run(db: Session = Depends(get_session), r=Depends(get_router
     jid = jobs.create_job(_session_ctx, "swing_collect", "")
 
     async def work(progress):  # type: ignore[no-untyped-def]
+        progress(None, "Opening the browser and reading your List (about a minute)")
         with _session_ctx() as s:
             out = await col.run_collect(s, force_interval=True)
             if out.get("calls"):

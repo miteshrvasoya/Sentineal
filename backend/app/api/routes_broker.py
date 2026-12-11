@@ -38,9 +38,14 @@ def get_status(db: Session = Depends(get_session), angel=Depends(get_angel)) -> 
 
 @router.post("/broker/angelone/sync")
 async def sync(db: Session = Depends(get_session), angel=Depends(get_angel), r=Depends(get_router), fprov=Depends(get_fund_provider)) -> dict:  # type: ignore[no-untyped-def]
-    res = await broker.sync(db, angel)
-    if res.get("ok"):
-        res["data"] = await refresh_holding_data(db, pf.holding_symbols(db), r, fprov)
+    from app.data import jobs
+    from app.deps import _session_ctx
+    async with jobs.tracked(_session_ctx, "broker_sync") as progress:
+        progress(0.1, "Logging in to Angel One and reading holdings")
+        res = await broker.sync(db, angel)
+        if res.get("ok"):
+            progress(0.4, "Refreshing prices and company numbers for your stocks")
+            res["data"] = await refresh_holding_data(db, pf.holding_symbols(db), r, fprov)
     return res
 
 

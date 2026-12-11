@@ -91,6 +91,12 @@ async def run(symbol: str, body: RunRequest, db: Session = Depends(get_session))
     return jobs.job_dict(j)
 
 
+@router.get("/jobs/active")
+def active_jobs(db: Session = Depends(get_session)) -> list[dict]:
+    """Everything running in the background right now (and what finished seconds ago): feeds the progress bars at the bottom of every page."""
+    return jobs.active(db)
+
+
 @router.get("/jobs/{job_id}")
 def get_job(job_id: str, db: Session = Depends(get_session)) -> dict:
     j = db.get(JobRecord, job_id)

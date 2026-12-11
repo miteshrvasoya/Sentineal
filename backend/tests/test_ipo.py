@@ -403,3 +403,48 @@ async def test_a_search_with_truly_no_results_is_ok_only_when_allowed(tmp_path):
         assert [(r["name"], r["gmp"], r["price_hi"]) for r in rows] == [("Delta Rail IPO", 21.0, 140.0)]
     finally:
         srv.shutdown()
+
+
+# ---------- progress bars (jobs) ----------
+async def test_tracked_requests_show_up_as_running_jobs_then_done_and_failures_are_recorded():
+    from app.data import jobs
+    from app.data.models import JobRecord
+    dbmod.init_engine("sqlite:///:memory:")
+    ctx = dbmod.session_ctx if hasattr(dbmod, "session_ctx") else None
+    from app.deps import _session_ctx
+    ctx = _session_ctx
+    seen = []
+    async with jobs.tracked(ctx, "ipo_sync") as progress:
+        progress(0.4, "Reading GMP")
+        with ctx() as s:
+            seen.append(jobs.active(s))
+    with ctx() as s:
+        j = jobs.active(s)[0]
+    assert seen[0][0]["status"] == "running" and seen[0][0]["progress"] == 0.4 and seen[0][0]["detail"] == "Reading GMP" and seen[0][0]["label"] == "Updating IPOs and GMP"
+    assert j["status"] == "done" and j["progress"] == 1.0                                    # finished a moment ago: still listed, so a quick job is seen
+    with pytest.raises(RuntimeError):
+        async with jobs.tracked(ctx, "ipo_backfill"):
+            raise RuntimeError("boom")
+    with ctx() as s:
+        bad = s.query(JobRecord).filter(JobRecord.kind == "ipo_backfill").one()
+        assert bad.status == "failed" and "boom" in bad.error
+        old = s.query(JobRecord).filter(JobRecord.kind == "ipo_sync").one()
+        old.finished = int(time.time()) - 60
+        s.add(JobRecord(id="stuck", kind="x", status="running", created=int(time.time())))
+        s.commit()
+        assert {x["kind"] for x in jobs.active(s)} == {"ipo_backfill", "x"}                    # old finished jobs drop off; running and just-failed ones stay
+    assert jobs.reap(ctx) == 1  # only the stuck one
+    with ctx() as s:
+        assert s.get(JobRecord, "stuck").status == "failed"
+    assert jobs.label_of("sched:ipo_gmp") == "Scheduled: ipo gmp"
+
+
+def test_long_actions_report_progress_through_the_api(client):
+    s = next(dbmod.get_session())
+    seed_ipo(s)
+    s.close()
+    assert client.post("/ipo/sync").status_code == 200                                         # no sources configured here: still completes
+    act = client.get("/jobs/active").json()
+    assert any(j["kind"] == "ipo_sync" and j["status"] == "done" for j in act)
+    r = client.post("/ipo/backfill?until_done=true").json()
+    assert r["ipos"] == 1 and any(j["kind"] == "ipo_backfill" for j in client.get("/jobs/active").json())

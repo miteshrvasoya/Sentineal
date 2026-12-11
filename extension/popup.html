@@ -9,6 +9,9 @@
 <h3 style="margin:0 0 4px">QuantLens swing capture</h3>
 <small>Read-only. It reads the posts you scroll past on X and sends them to your own app. Nothing leaves your computer.</small>
 <p><label><input type="checkbox" id="enabled"> Capture is <span id="state" class="off">OFF</span></label></p>
+<p><label><input type="checkbox" id="sync"> Browser sync is <span id="syncstate" class="off">OFF</span></label>
+<small>Every few minutes the app may ask this browser to open your X List (or an IPO search) in a background tab, read it once and close it. Uses the X login you already have. Needs Chrome open.</small><br>
+<small id="syncstatus"></small> <button id="now" type="button">Check now</button></p>
 <label for="only">Only these accounts (optional, comma separated)</label>
 <textarea id="only" rows="2" placeholder="alice, bob  (blank = every post on the page)"></textarea>
 <label for="api">QuantLens address</label>

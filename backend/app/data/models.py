@@ -163,6 +163,7 @@ class JobRecord(Base):
     finished: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     result: Mapped[str] = mapped_column(Text, default="")
     error: Mapped[str] = mapped_column(Text, default="")
+    detail: Mapped[str] = mapped_column(String(160), default="")          # what it is doing right now, in words (shown on the progress bar)
 
 
 class SchedulerRun(Base):

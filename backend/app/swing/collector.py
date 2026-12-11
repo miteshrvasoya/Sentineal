@@ -132,7 +132,6 @@ async def run_collect(db, now: datetime | None = None, runner: Runner | None = N
 
     By default it reads your private List and stores swing calls. `url` + `handler` let another module (IPO search pages) use the very same
     safety rules, the same login and the same daily budget: all X activity of this app is counted together."""
-    from app.swing import ingest as ing
     now = now or datetime.now(cal.IST)
     s = get_settings()
     st = load_state()
@@ -147,6 +146,12 @@ async def run_collect(db, now: datetime | None = None, runner: Runner | None = N
     res = await (runner or default_runner)(command("collect", url or s.swing_list_url, s.swing_max_posts, s.swing_headless, s.swing_chrome_path, allow_empty))
     if res.get("error") in ("playwright_missing", "node_missing"):
         return {"ok": False, "skipped": True, "message": "The collector is not installed. Run `make swing-install`."}
+    return record_result(db, now, st, res, handler)
+
+
+def record_result(db, now: datetime, st: dict[str, Any], res: dict[str, Any], handler=None, login_hint: str = " Log in again with `make swing-login`.") -> dict[str, Any]:  # type: ignore[no-untyped-def]
+    """Book one finished run (from the Playwright collector or from the browser extension): count it, back off after any block, ingest the posts."""
+    from app.swing import ingest as ing
     today = now.astimezone(cal.IST).date().isoformat()
     st["runs"] = {today: st.get("runs", {}).get(today, 0) + 1}
     st["last_run"] = now.timestamp()
@@ -157,7 +162,7 @@ async def run_collect(db, now: datetime | None = None, runner: Runner | None = N
         wait = BACKOFF_MIN[min(n - 1, len(BACKOFF_MIN) - 1)]
         st["blocked_until"] = (now + timedelta(minutes=wait)).timestamp()
         st["needs_login"] = res.get("reason") in ("login_required", "challenge")
-        summary["message"] = f"Stopped: {res.get('reason') or res.get('error') or 'blocked'}. Pausing for {wait} minutes." + (" Log in again with `make swing-login`." if st["needs_login"] else "")
+        summary["message"] = f"Stopped: {res.get('reason') or res.get('error') or 'blocked'}. Pausing for {wait} minutes." + (login_hint if st["needs_login"] else "")
         summary["paused_minutes"] = wait
     else:
         st["consecutive_blocks"], st["blocked_until"], st["needs_login"] = 0, None, False
@@ -165,3 +170,61 @@ async def run_collect(db, now: datetime | None = None, runner: Runner | None = N
     st["last_result"] = {k: summary.get(k) for k in ("ok", "reason", "posts_seen", "new", "duplicate", "calls", "message", "paused_minutes")} | {"at": now.timestamp()}
     save_state(st)
     return summary
+
+
+# ---------------- browser sync: the extension runs the collection inside YOUR own, already logged-in Chrome ----------------
+TASK_TTL = 600          # a handed-out task that never reports back is forgotten after 10 minutes (it still counted against the budget)
+
+
+def browser_next(db, now: datetime | None = None) -> dict[str, Any]:  # type: ignore[no-untyped-def]
+    """The next page the extension should open in the user's browser, or why there is none. Obeys exactly the same limits as the Playwright collector."""
+    import uuid
+
+    from app.ipo import service as isvc
+    now = now or datetime.now(cal.IST)
+    s = get_settings()
+    st = load_state()
+    task = st.get("browser_task")
+    if task and now.timestamp() - task["issued"] < TASK_TTL:
+        return {"task": None, "reason": "A page is still being read."}
+    ok, why = allowed(now, st)
+    if not ok:
+        return {"task": None, "reason": why}
+    pick: dict[str, Any] | None = None
+    last_list = st.get("last_list_run", 0)
+    if s.swing_list_url and now.timestamp() - last_list >= 30 * 60:
+        pick = {"kind": "list", "url": s.swing_list_url}
+    elif s.ipo_x_enabled:
+        tgt = isvc.next_x_target(db)
+        if tgt:
+            pick = {"kind": "ipo", "url": isvc.search_url(tgt[1]), "ipo_id": tgt[0].id, "ipo": tgt[0].name}
+    if pick is None:
+        return {"task": None, "reason": "Nothing to read right now (set SWING_LIST_URL, or IPO_X_ENABLED=true)."}
+    pick |= {"id": uuid.uuid4().hex[:12], "max_posts": s.swing_max_posts, "scrolls": 6, "issued": now.timestamp()}
+    st["browser_task"] = pick
+    save_state(st)
+    return {"task": {k: v for k, v in pick.items() if k != "issued"}, "reason": ""}
+
+
+def browser_report(db, task_id: str, res: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:  # type: ignore[no-untyped-def]
+    from app.data.models import Ipo
+    from app.ipo import posts as po
+    now = now or datetime.now(cal.IST)
+    st = load_state()
+    task = st.get("browser_task")
+    if not task or task.get("id") != task_id:
+        return {"ok": False, "skipped": True, "message": "Unknown or expired task."}
+    st["browser_task"] = None
+    handler = None
+    if task["kind"] == "ipo":
+        ipo_id = task["ipo_id"]
+        handler = lambda posts, n: {"ipo": task.get("ipo"), **po.ingest(db, posts, "extension", ipo_id, n)}  # noqa: E731
+    else:
+        st["last_list_run"] = now.timestamp()
+    out = record_result(db, now, st, {**res, "ok": bool(res.get("ok")) and not res.get("blocked")}, handler, " Log in to X in your browser, then it carries on by itself.")
+    if task["kind"] == "ipo" and out.get("ok"):
+        ipo = db.get(Ipo, task["ipo_id"])
+        if ipo:
+            ipo.x_searched_at = int(now.timestamp())
+            db.commit()
+    return out

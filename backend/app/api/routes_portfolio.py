@@ -101,7 +101,11 @@ async def refresh(db: Session = Depends(get_session), r=Depends(get_router)) -> 
     syms = sorted({t.symbol for t in db.scalars(select(PortfolioTxn))})
     if not syms:
         return {"refreshed": 0, "problems": []}
-    res = await _fetch_prices(db, syms, r)
+    from app.data import jobs
+    from app.deps import _session_ctx
+    async with jobs.tracked(_session_ctx, "portfolio_refresh") as progress:
+        progress(0.1, f"Fetching prices for {len(syms)} stocks")
+        res = await _fetch_prices(db, syms, r)
     from app.screener import engine as scr
     scr._cache.clear()
     return {"refreshed": sum(bool(x.get("ok")) for x in res), "problems": [{"symbol": x["symbol"], "error": x.get("error", "")} for x in res if not x.get("ok")],

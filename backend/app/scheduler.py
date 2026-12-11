@@ -109,7 +109,9 @@ class Scheduler:
             rid = row.id
         status, result, error = "ok", {}, ""
         try:
-            result = await spec.fn()
+            from app.data import jobs as _jobs
+            async with _jobs.tracked(self.db_factory, f"sched:{name}"):
+                result = await spec.fn()
         except Exception as e:  # noqa: BLE001  one failing job must never stop the others
             status, error = "failed", f"{type(e).__name__}: {e}"[:500]
             log.exception("scheduled job %s failed", name)
@@ -252,10 +254,10 @@ def default_jobs(db_factory: Callable) -> list[JobSpec]:  # type: ignore[type-ar
             return {"ipos": a["rows"], "new": a["new"] + b["new_ipos"], "gmp_readings": b["readings"], "linked": isvc.link_symbols(db)}
 
     async def ipo_backfill() -> dict:
-        from app.api.routes_ipo import backfill
+        from app.api.routes_ipo import run_backfill
         from app.deps import get_router
         with db_factory() as db:
-            return await backfill(budget=60, years=2, db=db, r=get_router())
+            return await run_backfill(db, get_router(), 60, 2)
 
     async def ipo_x() -> dict:
         from app.api.routes_ipo import x_run

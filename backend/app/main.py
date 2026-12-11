@@ -35,6 +35,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if db._engine is None:
         db.init_engine()
     s = get_settings()
+    from app.data import jobs as _jobs
+    _jobs.reap(_session_ctx)
     app.state.scheduler = Scheduler(_session_ctx, default_jobs(_session_ctx))
     task = asyncio.create_task(app.state.scheduler.loop(s.scheduler_tick_seconds)) if s.scheduler_enabled else None
     yield
