@@ -35,6 +35,9 @@ LIST_SPEC = {
     "lot": r"\blot\b|market lot",
     "listing_price": r"listing at|listing price|list price|listed at",
     "sub": r"subscri|times",
+    "sub_retail": r"retail|rii",
+    "sub_nii": r"\bnii\b|\bhni\b|non.?institutional",
+    "sub_qib": r"\bqib\b|qualified",
 }
 GMP_SPEC = {
     "name": r"ipo name|issuer|company|^name|^ipo$|ipo$",
@@ -99,7 +102,7 @@ def list_rows(html: str, today: date | None = None) -> list[dict[str, Any]]:
         row = {"name": re.sub(r"\s+", " ", name).strip(), "open": opn, "close": P.parse_date(r.get("close"), int(opn[:4]) if opn else yr),
                "listing_date": P.parse_date(r.get("listing_date"), int(opn[:4]) if opn else yr), "price_lo": lo, "price_hi": hi,
                "size_cr": P.num(r.get("size")), "lot": int(P.num(r.get("lot")) or 0) or None, "listing_price": P.num(r.get("listing_price")),
-               "sub_total": P.num(r.get("sub")), "segment": P.segment_of(name)}
+               "sub_total": P.num(r.get("sub")), "sub_retail": P.num(r.get("sub_retail")), "sub_nii": P.num(r.get("sub_nii")), "sub_qib": P.num(r.get("sub_qib")), "segment": P.segment_of(name)}
         if row["open"] or row["listing_date"] or row["price_hi"]:
             out.append(row)
     return out

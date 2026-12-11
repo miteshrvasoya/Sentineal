@@ -9,12 +9,12 @@ from functools import lru_cache
 from typing import Any
 
 import pandas as pd
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import ROOT
 from app.data import calendar as cal
-from app.data.models import Ipo, IpoGmp, IpoNews, IpoPost
+from app.data.models import Ipo, IpoGmp, IpoNews, IpoPost, IpoSub
 from app.data.prices import ensure_prices, load_prices
 from app.ipo import news as nw
 from app.ipo import parse as P
@@ -60,6 +60,10 @@ def upsert(db: Session, row: dict[str, Any], source: str) -> tuple[Ipo, bool]:
     for f, col in (("size_cr", "size_cr"), ("sub_total", "sub_total"), ("listing_price", "listing_price_site")):
         if row.get(f) is not None:
             setattr(ipo, col, row[f])
+    today = today_ist().isoformat()
+    for cat, f in (("total", "sub_total"), ("retail", "sub_retail"), ("nii", "sub_nii"), ("qib", "sub_qib")):
+        if row.get(f) is not None:
+            add_sub(db, ipo, today, cat, float(row[f]), source)
     s = set(json.loads(ipo.sources or "[]"))
     s.add(source)
     ipo.sources = json.dumps(sorted(s))
@@ -94,6 +98,41 @@ async def sync_gmp(db: Session, fetch: src.Fetcher = src.fetch_html, today: date
         n += int(add_gmp(db, ipo.id, day, row["gmp"], name, "site"))
     db.commit()
     return {"readings": n, "new_ipos": created, "report": got["report"]}
+
+
+SUB_CATS = ("retail", "nii", "qib", "total")
+
+
+def add_sub(db: Session, ipo: Ipo, day: str, category: str, times: float, source: str) -> None:
+    """Record one subscription reading; the IPO's headline figures follow the newest day we hold."""
+    if category not in SUB_CATS or times < 0 or times > 10_000:
+        return
+    db.flush()
+    cur = db.scalar(select(IpoSub).where(IpoSub.ipo_id == ipo.id, IpoSub.day == day, IpoSub.category == category))
+    if cur is None:
+        db.add(IpoSub(ipo_id=ipo.id, day=day, category=category, times=times, ts=int(time.time()), source=source))
+    else:
+        cur.times, cur.ts, cur.source = times, int(time.time()), source
+    db.flush()
+    newest = db.scalar(select(func.max(IpoSub.day)).where(IpoSub.ipo_id == ipo.id, IpoSub.category == category))
+    if newest is None or day >= newest:
+        setattr(ipo, "sub_" + category, times)
+
+
+def subscription(db: Session, ipo: Ipo) -> dict[str, Any]:
+    """Day-wise subscription by category, plus a plain estimate of a retail applicant's chance of getting shares."""
+    days: dict[str, dict[str, float]] = {}
+    for r in db.scalars(select(IpoSub).where(IpoSub.ipo_id == ipo.id).order_by(IpoSub.day)):
+        days.setdefault(r.day, {})[r.category] = r.times
+    rows = [{"day": d, **{c: v.get(c) for c in SUB_CATS}} for d, v in sorted(days.items())]
+    latest = {c: getattr(ipo, "sub_" + c) for c in SUB_CATS}
+    rt = latest["retail"]
+    chance = None
+    if rt is not None and rt > 0:
+        # shares are shared out roughly in proportion; above 1x a single application wins about 1 time in `rt` (a lottery once lots run out)
+        chance = 1.0 if rt <= 1 else 1.0 / rt
+    lot_cost = (ipo.price_hi or 0) * (ipo.lot_size or 0) or None
+    return {"days": rows, "latest": latest, "retail_chance": chance, "lot_cost": lot_cost}
 
 
 def add_gmp(db: Session, ipo_id: int, day: str, gmp: float, source: str, kind: str) -> bool:
@@ -165,7 +204,7 @@ async def fetch_news(db: Session, ipo: Ipo, get=None) -> int:  # type: ignore[no
     return nw.store(db, ipo, await nw.fetch(ipo, today_ist(), get))
 
 
-def gmp_series(db: Session, ipo_id: int) -> dict[str, Any]:
+def gmp_series(db: Session, ipo_id: int, issue_price: float | None = None) -> dict[str, Any]:
     """Every GMP reading, by day. The combined line is the median of all readings that day (sites, stated in posts, manual)."""
     by: dict[str, dict[str, float]] = {}
     for g in db.scalars(select(IpoGmp).where(IpoGmp.ipo_id == ipo_id).order_by(IpoGmp.day)):
@@ -181,7 +220,20 @@ def gmp_series(db: Session, ipo_id: int) -> dict[str, Any]:
     for d, vs in tw.items():
         allv.setdefault(d, []).extend(vs)
     median = lambda xs: float(pd.Series(xs).median())  # noqa: E731
-    return {"sources": {k: [{"day": d, "gmp": v} for d, v in sorted(vals.items())] for k, vals in by.items()},
+    table = []
+    srcs = sorted(by)
+    prev = None
+    for d in sorted(allv):
+        vs = allv[d]
+        m = median(vs)
+        table.append({"day": d, "gmp": m, "lo": min(vs), "hi": max(vs), "n": len(vs), "change": None if prev is None else m - prev,
+                      "implied": issue_price + m if issue_price else None, "pct": m / issue_price if issue_price else None,
+                      "by_source": {k: by[k].get(d) for k in srcs}, "posts": float(pd.Series(tw[d]).median()) if d in tw else None})
+        prev = m
+    vals = [t["gmp"] for t in table]
+    summary = None if not vals else {"first": vals[0], "last": vals[-1], "peak": max(vals), "low": min(vals), "days": len(vals),
+                                     "trend": vals[-1] - vals[0], "disagreement": max((t["hi"] - t["lo"]) for t in table)}
+    return {"table": table, "summary": summary, "source_names": srcs, "issue_price": issue_price, "sources": {k: [{"day": d, "gmp": v} for d, v in sorted(vals.items())] for k, vals in by.items()},
             "posts": [{"day": d, "gmp": median(v), "n": len(v)} for d, v in sorted(tw.items())],
             "combined": [{"day": d, "gmp": median(v)} for d, v in sorted(allv.items())]}
 

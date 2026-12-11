@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { GmpBuzzChart, SinceListingChart } from "@/components/IpoCharts";
+import { GmpBuzzChart, GmpTable, SinceListingChart, SubscriptionPanel } from "@/components/IpoCharts";
 import Term from "@/components/Term";
 import { api } from "@/lib/api";
 import { inr, pctS, tone } from "@/lib/format";
@@ -32,6 +32,8 @@ function View() {
   const refresh = useMutation({ mutationFn: () => api.ipoRefresh(id), onSuccess: done });
   const link = useMutation({ mutationFn: () => api.ipoPatch(id, { symbol: sym }), onSuccess: () => { setSym(""); done(); refresh.mutate(); } });
   const addG = useMutation({ mutationFn: () => api.ipoGmp({ ipo_id: id, gmp: Number(g), day: gd || undefined }), onSuccess: () => { setG(""); done(); } });
+  const [sr, setSr] = useState({ retail: "", nii: "", qib: "", total: "" });
+  const addS = useMutation({ mutationFn: () => api.ipoSub({ ipo_id: id, ...Object.fromEntries(Object.entries(sr).filter(([, v]) => v !== "").map(([k, v]) => [k, Number(v)])) }), onSuccess: () => { setSr({ retail: "", nii: "", qib: "", total: "" }); done(); } });
   const addP = useMutation({ mutationFn: () => api.ipoPosts({ source: "csv", text: paste, ipo_id: id }), onSuccess: () => { setPaste(""); done(); } });
   if (q.isLoading) return <div className="skeleton h-96" />;
   if (q.error || !q.data) return <p className={card}>{(q.error as Error)?.message ?? "Not found."} <Link href="/ipo" className="text-indigo-600 underline">Back to IPOs</Link></p>;
@@ -64,6 +66,20 @@ function View() {
           <div><div className="text-xs font-medium text-slate-500">Paste posts about this IPO (CSV: handle, date time, text)</div>
             <div className="mt-1 flex gap-2"><input value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="Posts CSV" placeholder='user,2026-01-07 09:10,"GMP Rs 30 today"' className={`${input} min-w-0 flex-1 font-mono text-xs`} /><button onClick={() => addP.mutate()} disabled={addP.isPending || !paste.trim()} className={btn}>Import</button></div>
             {addP.data && <p role="status" className="text-xs text-green-700 dark:text-green-400">{addP.data.new} new posts</p>}</div></div>
+      </section>
+
+      <section className={card} data-tour="ipo-gmp-data"><h2 className="mb-1 text-lg font-semibold">GMP data</h2>
+        <p className="mb-2 text-xs text-slate-500">Every reading we hold, day by day: the combined value, how far the websites disagreed, and the listing price the premium implies (issue price + GMP). The grey market is unofficial; treat all of it as a rumour.</p>
+        <GmpTable d={d} /></section>
+
+      <section className={card} data-tour="ipo-subscription"><h2 className="mb-1 text-lg font-semibold"><Term k="subscription">Subscription</Term> by investor group</h2>
+        <SubscriptionPanel d={d} />
+        <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+          <div className="text-xs font-medium text-slate-500">Add today&apos;s numbers by hand (times subscribed, leave blank what you do not know)</div>
+          <div className="mt-1 flex flex-wrap gap-2 text-sm">
+            {(["retail", "nii", "qib", "total"] as const).map((k) => <input key={k} type="number" value={sr[k]} onChange={(e) => setSr({ ...sr, [k]: e.target.value })} placeholder={k === "total" ? "overall" : k.toUpperCase() === "RETAIL" ? "retail" : k.toUpperCase()} aria-label={`${k} times subscribed`} className={`${input} w-24`} />)}
+            <button onClick={() => addS.mutate()} disabled={addS.isPending || Object.values(sr).every((v) => v === "")} className={btn}>Add</button></div>
+          {addS.error && <p role="alert" className="text-xs text-red-600">{(addS.error as Error).message}</p>}</div>
       </section>
 
       <section className={card} data-tour="ipo-price"><div className="flex flex-wrap items-center gap-3"><h2 className="text-lg font-semibold">Price since listing</h2>

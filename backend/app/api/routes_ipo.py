@@ -154,7 +154,7 @@ async def detail(ipo_id: int, db: Session = Depends(get_session)) -> dict:
     i = _ipo(db, ipo_id)
     df = svc.track(db, i)
     r = an.row(db, i, df)
-    gm = svc.gmp_series(db, i.id)
+    gm = svc.gmp_series(db, i.id, i.price_hi)
     price = [{"day": d, "o": float(o), "c": float(c)} for d, o, c in zip(df["day"], df["open"], df["close"], strict=True)] if not df.empty else []
     posts = db.scalars(select(IpoPost).where(IpoPost.ipo_id == i.id).order_by(IpoPost.posted_at.desc()).limit(60)).all()
     news = db.scalars(select(IpoNews).where(IpoNews.ipo_id == i.id).order_by(IpoNews.published_at.desc()).limit(40)).all()
@@ -166,7 +166,7 @@ async def detail(ipo_id: int, db: Session = Depends(get_session)) -> dict:
             fund = {k: v[k] for k in ("sector", "ratios", "piotroski", "altman", "stale_days", "notes")} if v else None
         except Exception:  # noqa: BLE001
             fund = None
-    return clean({"ipo": r, "gmp": gm, "daily": svc.daily_counts(db, i.id), "price": price, "sources": __import__("json").loads(i.sources or "[]"), "notes": i.notes,
+    return clean({"ipo": r, "gmp": gm, "subscription": svc.subscription(db, i), "daily": svc.daily_counts(db, i.id), "price": price, "sources": __import__("json").loads(i.sources or "[]"), "notes": i.notes,
                   "posts": [{"handle": p.handle, "posted_at": p.posted_at, "text": p.text, "url": p.url, "gmp": p.gmp, "sentiment": p.sentiment} for p in posts],
                   "news": [{"title": n.title, "url": n.url, "source": n.source, "published_at": n.published_at, "sentiment": n.sentiment} for n in news],
                   "fundamentals": fund, "window": list(an.buzz_window(i))})
@@ -280,3 +280,47 @@ def add_gmp(body: GmpBody, db: Session = Depends(get_session)) -> dict:
     svc.add_gmp(db, body.ipo_id, day, body.gmp, "manual", "manual")
     db.commit()
     return {"added": 1}
+
+
+class SubBody(BaseModel):
+    ipo_id: int | None = None
+    day: str | None = None
+    retail: float | None = None
+    nii: float | None = None
+    qib: float | None = None
+    total: float | None = None
+    text: str | None = Field(None, max_length=100_000)
+
+
+@router.post("/ipo/subscription")
+def add_subscription(body: SubBody, db: Session = Depends(get_session)) -> dict:
+    """Subscription (times) by category: fields for one IPO and day, or pasted lines 'IPO name, date, retail, nii, qib, total'."""
+    from app.ipo import parse as P
+    added = 0
+    if body.text:
+        for ln in po.parse_sub_lines(body.text):
+            key = P.norm_name(ln["name"])
+            ipo = next((i for i in db.scalars(select(Ipo)) if P.same_company(i.key, key)), None)
+            if ipo is None:
+                continue
+            for c in svc.SUB_CATS:
+                if ln.get(c) is not None:
+                    svc.add_sub(db, ipo, ln["day"], c, ln[c], "manual")
+                    added += 1
+        db.commit()
+        return {"added": added}
+    if body.ipo_id is None:
+        raise HTTPException(422, "Send ipo_id with at least one of retail, nii, qib, total, or paste text lines.")
+    ipo = _ipo(db, body.ipo_id)
+    day = body.day or date.today().isoformat()
+    try:
+        date.fromisoformat(day)
+    except ValueError:
+        raise HTTPException(422, "day must look like 2025-01-31") from None
+    for c in svc.SUB_CATS:
+        v = getattr(body, c)
+        if v is not None:
+            svc.add_sub(db, ipo, day, c, v, "manual")
+            added += 1
+    db.commit()
+    return {"added": added}

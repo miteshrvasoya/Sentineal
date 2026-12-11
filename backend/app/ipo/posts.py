@@ -119,3 +119,19 @@ def parse_gmp_lines(text: str) -> list[dict[str, Any]]:
         if d and v is not None:
             out.append({"name": parts[0], "day": d, "gmp": v})
     return out
+
+
+def parse_sub_lines(text: str) -> list[dict[str, Any]]:
+    """Pasted subscription, one line per IPO and day: 'IPO name, 2025-01-05, retail, nii, qib, total' (use - for a blank)."""
+    out = []
+    for line in text.splitlines():
+        parts = [p.strip() for p in re.split(r"[,\t;]", line)]
+        parts = [p for p in parts if p != ""] if len(parts) < 3 else parts
+        if len(parts) < 3:
+            continue
+        d = P.parse_date(parts[1])
+        vals = [P.num(x) if x not in ("-", "") else None for x in parts[2:6]]
+        vals += [None] * (4 - len(vals))
+        if d and any(v is not None for v in vals):
+            out.append({"name": parts[0], "day": d, "retail": vals[0], "nii": vals[1], "qib": vals[2], "total": vals[3]})
+    return out

@@ -283,7 +283,7 @@ def test_study_does_not_invent_a_link_in_noise_and_refuses_small_samples(db):
 def test_api_overview_detail_patch_manual_gmp_and_study(client):
     s = next(dbmod.get_session())
     a = seed_ipo(s)
-    b = seed_ipo(s, "Beta Energy Limited", open_date=(date.today() + timedelta(days=1)).isoformat(), close_date=(date.today() + timedelta(days=4)).isoformat(), listing_date=None, price_lo=58, price_hi=60)
+    b = seed_ipo(s, "Beta Energy Limited", open_date=(svc.today_ist() + timedelta(days=1)).isoformat(), close_date=(svc.today_ist() + timedelta(days=4)).isoformat(), listing_date=None, price_lo=58, price_hi=60)
     upsert_prices(s, "ALPHA", "1d", frame("2026-01-13", [(130, 126)] + [(127, 128)] * 30), "t")
     a.symbol = "ALPHA"
     s.commit()
@@ -448,3 +448,32 @@ def test_long_actions_report_progress_through_the_api(client):
     assert any(j["kind"] == "ipo_sync" and j["status"] == "done" for j in act)
     r = client.post("/ipo/backfill?until_done=true").json()
     assert r["ipos"] == 1 and any(j["kind"] == "ipo_backfill" for j in client.get("/jobs/active").json())
+
+
+def test_subscription_snapshots_gmp_table_and_paste(client):
+    from app.data.models import Ipo
+    from app.ipo import service as svc
+    s = next(dbmod.get_session())
+    if True:
+        i = Ipo(key="acme", name="Acme Ltd", segment="mainboard", price_hi=100.0, lot_size=150, sources="[]")
+        s.add(i)
+        s.flush()
+        svc.add_sub(s, i, "2025-03-03", "retail", 1.2, "t")
+        svc.add_sub(s, i, "2025-03-04", "retail", 3.4, "t")
+        svc.add_sub(s, i, "2025-03-04", "qib", 50.0, "t")
+        svc.add_gmp(s, i.id, "2025-03-03", 20, "a", "site")
+        svc.add_gmp(s, i.id, "2025-03-03", 30, "b", "site")
+        s.commit()
+        iid = i.id
+    s.close()
+    d = client.get(f"/ipo/{iid}").json()
+    sub = d["subscription"]
+    assert [r["retail"] for r in sub["days"]] == [1.2, 3.4] and sub["latest"]["retail"] == 3.4 and sub["latest"]["qib"] == 50.0
+    assert abs(sub["retail_chance"] - 1 / 3.4) < 1e-9 and sub["lot_cost"] == 15000
+    t = d["gmp"]["table"][0]
+    assert (t["lo"], t["hi"], t["gmp"], t["implied"], t["n"]) == (20, 30, 25, 125, 2)
+    assert d["gmp"]["summary"]["peak"] == 25
+    r = client.post("/ipo/subscription", json={"text": "Acme Limited, 2025-03-05, 10.5, 20, -, 30"}).json()
+    assert r["added"] == 3
+    assert client.get(f"/ipo/{iid}").json()["subscription"]["latest"]["total"] == 30
+    assert client.post("/ipo/subscription", json={"ipo_id": iid, "retail": 5}).json()["added"] == 1

@@ -150,6 +150,7 @@ export const api = {
   ipoBackfill: (untilDone = false) => post<IpoBackfill>(`/ipo/backfill${untilDone ? "?until_done=true" : ""}`),
   ipoRefresh: (id: number) => post<Record<string, unknown>>(`/ipo/${id}/refresh`),
   ipoCheck: () => get<{ list: IpoSourceReport[]; gmp: IpoSourceReport[] }>("/ipo/sources/check"),
+  ipoSub: (body: { ipo_id?: number; day?: string; retail?: number; nii?: number; qib?: number; total?: number; text?: string }) => postJson<{ added: number }>("/ipo/subscription", body),
   ipoGmp: (body: { ipo_id?: number; day?: string; gmp?: number; text?: string }) => postJson<{ added: number }>("/ipo/gmp", body),
   ipoPosts: (body: { source: string; text?: string; ipo_id?: number }) => postJson<{ new: number; duplicate: number; invalid: number; not_about_an_ipo: number }>("/ipo/ingest", body),
   ipoPatch: async (id: number, body: Record<string, unknown>) => (await fetch(`${API}/ipo/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json(),
@@ -480,9 +481,14 @@ export type IpoStudy = {
   by_buzz: IpoTercile[]; by_gmp: IpoTercile[]; by_subscription: IpoTercile[];
   points: { id: number; name: string; segment: string; listing_gain: number; gmp_pct: number | null; subscription: number | null; buzz: number; news_n: number; posts_n: number; after_20: number | null; now_vs_listing: number | null; listing_date: string | null }[];
 };
+export type IpoGmpRow = { day: string; gmp: number; lo: number; hi: number; n: number; change: number | null; implied: number | null; pct: number | null; by_source: Record<string, number | null>; posts: number | null };
+export type IpoSubscription = { days: { day: string; retail: number | null; nii: number | null; qib: number | null; total: number | null }[];
+  latest: { retail: number | null; nii: number | null; qib: number | null; total: number | null }; retail_chance: number | null; lot_cost: number | null };
 export type IpoDetail = {
   ipo: IpoRow; sources: string[]; notes: string; window: [number, number];
-  gmp: { sources: Record<string, { day: string; gmp: number }[]>; posts: { day: string; gmp: number; n: number }[]; combined: { day: string; gmp: number }[] };
+  gmp: { sources: Record<string, { day: string; gmp: number }[]>; posts: { day: string; gmp: number; n: number }[]; combined: { day: string; gmp: number }[];
+    table: IpoGmpRow[]; summary: { first: number; last: number; peak: number; low: number; days: number; trend: number; disagreement: number } | null; source_names: string[]; issue_price: number | null };
+  subscription: IpoSubscription;
   daily: { posts: Record<string, { n: number; sentiment: number }>; news: Record<string, { n: number; sentiment: number }> };
   price: { day: string; o: number; c: number }[];
   posts: { handle: string; posted_at: number; text: string; url: string; gmp: number | null; sentiment: number }[];

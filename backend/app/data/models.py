@@ -308,6 +308,19 @@ class IpoGmp(Base):
     kind: Mapped[str] = mapped_column(String(8), default="site")              # site | manual
 
 
+class IpoSub(Base):
+    """Subscription (how many times the shares on offer were applied for) by day and category. Latest reading of the day wins."""
+    __tablename__ = "ipo_subscription"
+    __table_args__ = (UniqueConstraint("ipo_id", "day", "category", name="uq_ipo_sub"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ipo_id: Mapped[int] = mapped_column(Integer, ForeignKey("ipos.id"), index=True)
+    day: Mapped[str] = mapped_column(String(10))
+    category: Mapped[str] = mapped_column(String(10))                         # retail | nii | qib | total
+    times: Mapped[float] = mapped_column(Float)
+    ts: Mapped[int] = mapped_column(BigInteger, default=0)
+    source: Mapped[str] = mapped_column(String(40), default="")
+
+
 class IpoPost(Base):
     __tablename__ = "ipo_posts"
     __table_args__ = (UniqueConstraint("ipo_id", "post_id", name="uq_ipo_post"),)
