@@ -19,3 +19,4 @@ frontend/tsconfig.tsbuildinfo
 data/browser-profile/
 data/swing_state.json
 tools/swing-collector/node_modules/
+tools/swing-collector/package-lock.json
