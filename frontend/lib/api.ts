@@ -142,6 +142,18 @@ export const api = {
   swingCollector: () => get<SwingCollector>("/swing/collector/status"),
   swingCollect: () => post<{ id: string; status: string }>("/swing/collector/run"),
   swingForget: () => post<{ forgotten: boolean }>("/swing/collector/forget-session"),
+  ipoOverview: (years = 2) => get<IpoOverview>(`/ipo/overview?years=${years}`),
+  ipoStudy: (years = 2, segment = "all") => get<IpoStudy>(`/ipo/study?years=${years}&segment=${segment}`),
+  ipo: (id: number) => get<IpoDetail>(`/ipo/${id}`),
+  ipoSync: () => post<{ lists: { rows: number; new: number; report: IpoSourceReport[] }; gmp: { readings: number; new_ipos: number; report: IpoSourceReport[] }; linked: number }>("/ipo/sync"),
+  ipoBackfill: () => post<IpoBackfill>("/ipo/backfill"),
+  ipoRefresh: (id: number) => post<Record<string, unknown>>(`/ipo/${id}/refresh`),
+  ipoCheck: () => get<{ list: IpoSourceReport[]; gmp: IpoSourceReport[] }>("/ipo/sources/check"),
+  ipoGmp: (body: { ipo_id?: number; day?: string; gmp?: number; text?: string }) => postJson<{ added: number }>("/ipo/gmp", body),
+  ipoPosts: (body: { source: string; text?: string; ipo_id?: number }) => postJson<{ new: number; duplicate: number; invalid: number; not_about_an_ipo: number }>("/ipo/ingest", body),
+  ipoPatch: async (id: number, body: Record<string, unknown>) => (await fetch(`${API}/ipo/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json(),
+  ipoCollector: () => get<SwingCollector & { x_enabled: boolean }>("/ipo/collector/status"),
+  ipoCollect: () => post<Record<string, unknown>>("/ipo/collector/run"),
   indices: async () => ({
     nifty: await get<Quote>("/quote/NIFTY%2050").catch(() => null),
     vix: await get<Quote>("/quote/INDIA%20VIX").catch(() => null),
@@ -441,3 +453,38 @@ export type SwingAuthorPage = { handle: string; display_name: string; tracked: b
 export type SwingIngestOut = { received: number; new: number; duplicate: number; invalid: number; calls: number; retrospective: number; by_kind: Record<string, number>; errors: string[]; scored?: number; price_problems?: string[] };
 export type SwingCollector = { node: boolean; playwright: boolean; profile: boolean; login_marker: string | null; list_url_set: boolean; headless: boolean; max_posts: number; ready: boolean; allowed_now: boolean;
   pause_reason: string; blocked_until: number | null; consecutive_blocks: number; needs_login: boolean; last_run: number | null; last_result: Record<string, unknown> | null; runs_today: number };
+
+export type IpoRow = {
+  id: number; name: string; segment: "mainboard" | "sme"; symbol: string | null; status: "upcoming" | "open" | "closed" | "listed";
+  open_date: string | null; close_date: string | null; listing_date: string | null; price_lo: number | null; price_hi: number | null; issue_price: number | null; size_cr: number | null; lot_size: number | null;
+  sub_retail: number | null; sub_nii: number | null; sub_qib: number | null; subscription: number | null;
+  listing_open: number | null; listing_close: number | null; listing_gain: number | null; day1_gain: number | null; now: number | null; now_return: number | null; now_vs_listing: number | null;
+  peak_return: number | null; trough_return: number | null; sessions: number; listing_source: string | null; after_5: number | null; after_20: number | null; after_60: number | null;
+  news_n: number; news_sentiment: number | null; posts_n: number; posts_authors: number; posts_sentiment: number | null; buzz: number; has_buzz_data: boolean;
+  gmp_final: number | null; gmp_peak: number | null; gmp_first: number | null; gmp_pct: number | null; gmp_readings: number; gmp_trend: number | null; gmp_error: number | null; gmp_estimated_listing: number | null;
+  gmp_series?: { day: string; gmp: number }[];
+};
+export type IpoSourceReport = { source: string; url: string; ok: boolean; rows: number; error?: string; rendered?: boolean };
+export type IpoOverview = {
+  current: IpoRow[]; listed: IpoRow[]; x: SwingCollector; x_enabled: boolean;
+  coverage: { ipos: number; listed: number; linked: number; with_prices: number; with_gmp: number; with_news: number; with_posts: number; posts: number; news: number; gmp_readings: number };
+};
+export type IpoCorr = { x: string; y: string; n: number; rho: number | null; p: number | null; ci: [number, number] | null; enough: boolean };
+export type IpoTercile = { group: string; n: number; range: [number, number]; listing_gain: { mean: number; median: number; n: number } | null; after_20: { mean: number; median: number; n: number } | null; now_vs_listing: { mean: number; median: number; n: number } | null };
+export type IpoStudy = {
+  summary: { listed: number; mean_listing_gain: number | null; median_listing_gain: number | null; share_listed_above_issue: number | null; with_gmp: number; with_buzz: number; with_subscription: number };
+  correlations: Record<string, IpoCorr>; sentences: Record<string, string>; min_n: number;
+  gmp_accuracy: { n: number; mean_error: number | null; median_abs_error: number | null; direction_hit: number | null; note: string };
+  by_buzz: IpoTercile[]; by_gmp: IpoTercile[]; by_subscription: IpoTercile[];
+  points: { id: number; name: string; segment: string; listing_gain: number; gmp_pct: number | null; subscription: number | null; buzz: number; news_n: number; posts_n: number; after_20: number | null; now_vs_listing: number | null; listing_date: string | null }[];
+};
+export type IpoDetail = {
+  ipo: IpoRow; sources: string[]; notes: string; window: [number, number];
+  gmp: { sources: Record<string, { day: string; gmp: number }[]>; posts: { day: string; gmp: number; n: number }[]; combined: { day: string; gmp: number }[] };
+  daily: { posts: Record<string, { n: number; sentiment: number }>; news: Record<string, { n: number; sentiment: number }> };
+  price: { day: string; o: number; c: number }[];
+  posts: { handle: string; posted_at: number; text: string; url: string; gmp: number | null; sentiment: number }[];
+  news: { title: string; url: string; source: string; published_at: number; sentiment: number }[];
+  fundamentals: { sector: string; ratios: Record<string, number | null>; piotroski: Record<string, unknown> | number | null; altman: Record<string, unknown> | number | null; stale_days: number; notes: string[] } | null;
+};
+export type IpoBackfill = { ipos: number; prices_added: number; news_fetched: number; errors: number; remaining_news: number; remaining_prices: number; done: boolean; seconds: number };

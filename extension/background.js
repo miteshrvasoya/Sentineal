@@ -6,13 +6,18 @@ function settings() {
   });
 }
 
+// Posts seen on an X SEARCH page go to the IPO module (it keeps only posts about IPOs it knows); everything else goes to swing calls.
+function route(sender) {
+  try { return new URL(sender.tab.url).pathname.indexOf("/search") === 0 ? "/ipo/ingest" : "/swing/ingest"; } catch (e) { return "/swing/ingest"; }
+}
+
 chrome.runtime.onMessage.addListener(function (msg, _sender, reply) {
   if (msg && msg.type === "posts") {
     settings().then(function (s) {
       var api = (s.api || "http://127.0.0.1:8000").replace(/\/$/, "");
       var headers = { "Content-Type": "application/json" };
       if (s.token) headers["X-QL-Token"] = s.token;
-      return fetch(api + "/swing/ingest", { method: "POST", headers: headers, body: JSON.stringify({ source: "extension", items: msg.posts }) })
+      return fetch(api + route(_sender), { method: "POST", headers: headers, body: JSON.stringify({ source: "extension", items: msg.posts }) })
         .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
         .then(function (r) {
           if (!r.ok) throw new Error(typeof r.j.detail === "string" ? r.j.detail : "the app refused the posts");

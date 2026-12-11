@@ -22,6 +22,9 @@ export const GLOSSARY: Record<string, { label: string; text: string }> = {
   high52: { label: "52-week high", text: "The highest price in the last year." },
   piotroski: { label: "Financial health score", text: "Nine yes/no checks of a company's finances (is it profitable, is debt falling, is cash flow positive...). 7 to 9 is strong, 0 to 3 is weak." },
   rank: { label: "Strength rank", text: "How a stock's recent price performance compares with the other stocks being tracked. 90 means it did better than 90% of them." },
+  gmp: { label: "GMP (grey market premium)", text: "An unofficial price: how many rupees above the issue price people are willing to pay for IPO shares before they list. GMP ₹30 on a ₹100 IPO hints at a listing near ₹130. It is a rumour from an unregulated market, often wrong, and sometimes promoted." },
+  subscription: { label: "Subscription", text: "How many times the shares on offer were applied for. 20x means 20 applications for every share available. Heavily subscribed IPOs allot few shares per applicant, and tend to list higher, but not always." },
+  listinggain: { label: "Listing gain", text: "How the share's opening price on its first trading day compares with the issue price. Plus 25% means it opened at ₹125 for a ₹100 issue." },
   shortterm: { label: "Short term", text: "A few weeks to a few months. Prices over short periods are driven a lot by mood and news, so they are hard to predict." },
   longterm: { label: "Long term", text: "Several years. Over long periods, a company's actual earnings matter much more than day-to-day moves." },
 };

@@ -1,0 +1,12 @@
+# Websites the IPO module reads. Edit freely: a changed web address or a new site needs no code change.
+#   kind: list  -> IPO calendar / history (dates, price band, size, subscription, listing price)
+#   kind: gmp   -> grey-market premium (rupees per share) for current IPOs
+#   {year} is replaced by this year and the two before it (history).
+#   render: true  -> load the page in a (not logged-in) browser first, for sites that fill their tables with JavaScript.
+# `make ipo-check` fetches each one and says how many rows it could read. Sites change layout: if one stops working, fix the URL here
+# or add another; the module keeps working from the others and from what you paste in by hand.
+sources:
+  - {name: chittorgarh-list, kind: list, url: "https://www.chittorgarh.com/report/ipo-in-india-list-main-board-sme/82/"}
+  - {name: chittorgarh-mainboard, kind: list, url: "https://www.chittorgarh.com/report/mainboard-ipo-list-in-india-bse-nse/83/?year={year}"}
+  - {name: ipowatch-gmp, kind: gmp, url: "https://ipowatch.in/ipo-grey-market-premium-latest-ipo-gmp/"}
+  - {name: investorgain-gmp, kind: gmp, url: "https://www.investorgain.com/report/live-ipo-gmp/331/", render: true}

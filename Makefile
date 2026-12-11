@@ -1,4 +1,4 @@
-.PHONY: dev backend frontend test seed lint install tour-check chart-check migrate db-up db-down db-reset db-psql db-import openrouter-check refresh-symbols swing-install swing-login swing-collect swing-test
+.PHONY: dev dev-check backend frontend test seed lint install tour-check chart-check migrate db-up db-down db-reset db-psql db-import openrouter-check refresh-symbols swing-install swing-login swing-collect swing-test ipo-check ipo-test
 install:
 	cd backend && uv sync
 	cd frontend && npm install --no-audit --no-fund
@@ -7,7 +7,9 @@ backend:
 frontend:
 	cd frontend && npm run dev
 dev:
-	$(MAKE) -j2 backend frontend
+	node scripts/dev.cjs
+dev-check:
+	node scripts/dev-check.cjs
 test:
 	cd backend && uv run pytest -q
 	cd frontend && npx tsc --noEmit
@@ -53,3 +55,9 @@ swing-collect:
 	curl -s -X POST http://127.0.0.1:8000/swing/collector/run
 swing-test:
 	cd backend && uv run pytest tests/test_swing_extract_ingest.py tests/test_swing_events_stats.py tests/test_swing_api.py tests/test_swing_collector.py -q
+
+# ---- IPO module (see Guide, Phase 14) ----
+ipo-check:
+	curl -s http://127.0.0.1:8000/ipo/sources/check | python3 -m json.tool
+ipo-test:
+	cd backend && uv run pytest tests/test_ipo.py -q

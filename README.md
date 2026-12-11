@@ -5,7 +5,7 @@ Personal, educational stock **analysis** platform for NSE/BSE. Not investment ad
 ## Quick start (no API keys needed)
 ```bash
 make install
-make dev        # backend http://127.0.0.1:8000/docs, frontend http://127.0.0.1:3000
+make dev        # backend http://127.0.0.1:8000/docs, frontend http://127.0.0.1:3000 (each restarts on its own if it stops; Ctrl+C stops both)
 make seed       # optional: backfill 5y daily bars for the default watchlist
 make test
 ```
@@ -27,6 +27,8 @@ Open **Guide** in the app's top bar (or read `docs/GUIDE.md`) for a plain-langua
 Open the app and you land on **My investments** in **Simple** view: add what you own, get profit/loss and a plain-English check-up, then try **Find stocks** for short- and long-term ideas and **Learn** for the basics. The **Simple / Advanced** switch (top right) unlocks the professional tools. Take the **Welcome tour** from the Tour button.
 
 **Angel One (optional, read-only):** put your SmartAPI details in `.env` (see the Angel One card in the app) to import your holdings automatically; every screen then includes the stocks you own.
+
+**IPOs (optional):** current and past Indian IPOs with GMP history, news and X posts, listing and later prices, fundamentals, and a study of whether buzz and GMP related to listing gains (IPOs page; `make ipo-check` tests the websites it reads).
 
 **Swing calls (optional):** capture stock calls posted on X and test what the price did next, per account, with honest statistics (Chrome extension in `extension/`, optional logged-in browser collector via `make swing-install` / `make swing-login`; see the Swing calls page and `docs/SWING_PLAN.md`).
 
