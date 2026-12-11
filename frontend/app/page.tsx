@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import AngelOneCard from "@/components/AngelOneCard";
+import FamilyBar from "@/components/FamilyBar";
+import { useMember } from "@/lib/member";
 import InteractiveChart, { type Marker } from "@/components/InteractiveChart";
 import SearchBox from "@/components/SearchBox";
 import Term from "@/components/Term";
@@ -25,7 +27,10 @@ function Stat({ label, value, sub, cls = "", tip }: { label: React.ReactNode; va
   );
 }
 
-function AddForm({ prefill, onDone }: { prefill: string; onDone: () => void }) {
+function AddForm({ prefill, onDone, member }: { prefill: string; onDone: () => void; member: number | null }) {
+  const people = useQuery({ queryKey: ["members"], queryFn: api.members, retry: false }).data ?? [];
+  const [who, setWho] = useState<number>(member ?? 1);
+  useEffect(() => { if (member !== null) setWho(member); }, [member]);
   const [symbol, setSymbol] = useState(prefill);
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [qty, setQty] = useState("");
@@ -43,9 +48,10 @@ function AddForm({ prefill, onDone }: { prefill: string; onDone: () => void }) {
   const total = Number(qty) * Number(price);
   return (
     <form data-tour="pf-add" onSubmit={(e) => { e.preventDefault(); setMsg(null); if (!symbol) { setMsg({ ok: false, text: "Pick a stock first." }); return; }
-      save.mutate({ symbol, side, qty: Number(qty), price: Number(price), date, fees: fees ? Number(fees) : 0 }); }} className={`${card} space-y-3`}>
+      save.mutate({ symbol, side, qty: Number(qty), price: Number(price), date, fees: fees ? Number(fees) : 0, member_id: who }); }} className={`${card} space-y-3`}>
       <h2 className="text-lg font-semibold">Add a purchase or sale</h2>
       <div className="flex flex-wrap items-end gap-3">
+        {people.length > 1 && <label className="text-sm"><div className="mb-1 text-xs text-slate-500">For</div><select value={who} onChange={(e) => setWho(Number(e.target.value))} className={input} aria-label="Whose trade">{people.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
         <div><div className="mb-1 text-xs text-slate-500">Stock</div>
           {symbol ? <div className="flex items-center gap-2 rounded border border-slate-300 px-2 py-1 text-sm dark:border-slate-700"><b>{symbol}</b><button type="button" onClick={() => setSymbol("")} className="text-slate-500 hover:text-red-600" aria-label="Change stock">×</button></div>
             : <SearchBox onPick={setSymbol} />}</div>
@@ -62,15 +68,15 @@ function AddForm({ prefill, onDone }: { prefill: string; onDone: () => void }) {
       </div>
       {total > 0 && <p className="text-xs text-slate-500">{side === "buy" ? "You paid" : "You received"} about {inr(total)} before charges.</p>}
       {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-green-700 dark:text-green-400" : "text-red-600"}`}>{msg.text}</p>}
-      <BulkImport onDone={onDone} />
+      <BulkImport onDone={onDone} member={who} />
     </form>
   );
 }
 
-function BulkImport({ onDone }: { onDone: () => void }) {
+function BulkImport({ onDone, member }: { onDone: () => void; member: number }) {
   const [text, setText] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const imp = useMutation({ mutationFn: (t: PfTxnIn[]) => api.pfAdd({ transactions: t }), onSuccess: (r) => { setMsg({ ok: true, text: `Imported ${r.added} transactions. ${r.message}` }); setText(""); onDone(); }, onError: (e: Error) => setMsg({ ok: false, text: e.message }) });
+  const imp = useMutation({ mutationFn: (t: PfTxnIn[]) => api.pfAdd({ transactions: t.map((x) => ({ ...x, member_id: member })) }), onSuccess: (r) => { setMsg({ ok: true, text: `Imported ${r.added} transactions. ${r.message}` }); setText(""); onDone(); }, onError: (e: Error) => setMsg({ ok: false, text: e.message }) });
   const parse = (): PfTxnIn[] | string => {
     const out: PfTxnIn[] = [];
     for (const [i, line] of text.split("\n").map((l) => l.trim()).filter(Boolean).entries()) {
@@ -93,11 +99,11 @@ function BulkImport({ onDone }: { onDone: () => void }) {
   );
 }
 
-function Dashboard({ p }: { p: Portfolio }) {
+function Dashboard({ p, member }: { p: Portfolio; member: number | null }) {
   const s = p.summary;
-  const hist = useQuery({ queryKey: ["pfhist"], queryFn: api.pfHistory });
+  const hist = useQuery({ queryKey: ["pfhist", member], queryFn: () => api.pfHistory(member) });
   const [days, setDays] = useState(100000);
-  const txq = useQuery({ queryKey: ["pftx"], queryFn: api.pfTxns, retry: false });
+  const txq = useQuery({ queryKey: ["pftx", member], queryFn: () => api.pfTxns(member), retry: false });
   const all = hist.data?.points ?? [];
   const cutoff = days >= 100000 || !all.length ? "" : new Date(new Date(all[all.length - 1].date).getTime() - days * 864e5).toISOString().slice(0, 10);
   const pts = all.filter((x) => x.date >= cutoff);
@@ -144,7 +150,7 @@ function Dashboard({ p }: { p: Portfolio }) {
             <tr key={r.symbol} className="border-t border-slate-200 dark:border-slate-800">
               <td className="py-1.5"><Link href={`/s/${r.symbol}`} className="font-medium text-indigo-600 hover:underline dark:text-indigo-300">{r.symbol}</Link>
                 {flagged.has(r.symbol) && <span title="See the check-up above" className="ml-1">⚠️</span>}
-                {r.source === "angelone" && <span title="Imported from Angel One. No purchase date is known." className="ml-1 rounded bg-sky-100 px-1 text-[10px] text-sky-800 dark:bg-sky-950 dark:text-sky-300">Angel One</span>}<div className="max-w-[14rem] truncate text-xs text-slate-500">{r.name}</div></td>
+                {r.source === "angelone" && <span title="Imported from Angel One. No purchase date is known." className="ml-1 rounded bg-sky-100 px-1 text-[10px] text-sky-800 dark:bg-sky-950 dark:text-sky-300">Angel One</span>}<div className="max-w-[14rem] truncate text-xs text-slate-500">{r.name}</div>{member === null && (r.holders?.length ?? 0) > 0 && p.members && p.members.length > 1 && <div className="text-[10px] text-slate-500" title="Who holds how many shares">{r.holders!.map((h) => `${h.member} ${h.qty % 1 ? h.qty.toFixed(2) : h.qty}`).join(" · ")}</div>}</td>
               <td>{r.qty.toLocaleString("en-IN", { maximumFractionDigits: 4 })}</td><td>{inr(r.avg_cost, 2)}</td><td>{r.price === null ? "n/a" : inr(r.price, 2)}</td><td>{inr(r.value)}</td>
               <td className={tone(r.pl)}>{r.pl === undefined ? "n/a" : `${r.pl >= 0 ? "+" : ""}${inr(r.pl)}`}<div className="text-xs">{pctS(r.pl_pct)}</div></td>
               <td className={tone(r.day_change_pct)}>{pctS(r.day_change_pct, 2)}</td>
@@ -162,17 +168,17 @@ function Dashboard({ p }: { p: Portfolio }) {
   );
 }
 
-function History() {
+function History({ member }: { member: number | null }) {
   const qc = useQueryClient();
-  const tx = useQuery({ queryKey: ["pftx"], queryFn: api.pfTxns });
+  const tx = useQuery({ queryKey: ["pftx", member], queryFn: () => api.pfTxns(member) });
   const del = useMutation({ mutationFn: (id: number) => api.pfDelete(id), onSuccess: () => { qc.invalidateQueries({ queryKey: ["portfolio"] }); qc.invalidateQueries({ queryKey: ["pftx"] }); qc.invalidateQueries({ queryKey: ["pfhist"] }); } });
   if (!tx.data?.length) return null;
   return (
     <details className={card}><summary className="cursor-pointer font-semibold">Everything you have entered ({tx.data.length})</summary>
       {del.error && <p role="alert" className="mt-1 text-sm text-red-600">{(del.error as Error).message}</p>}
-      <div className="mt-2 max-h-72 overflow-auto"><table className="w-full text-sm tabular-nums"><thead className="sticky top-0 bg-white text-left text-xs text-slate-500 dark:bg-slate-950"><tr><th>Date</th><th>Stock</th><th></th><th>Shares</th><th>Price</th><th>Amount</th><th></th></tr></thead>
+      <div className="mt-2 max-h-72 overflow-auto"><table className="w-full text-sm tabular-nums"><thead className="sticky top-0 bg-white text-left text-xs text-slate-500 dark:bg-slate-950"><tr><th>Date</th>{member === null && <th>Who</th>}<th>Stock</th><th></th><th>Shares</th><th>Price</th><th>Amount</th><th></th></tr></thead>
         <tbody>{tx.data.map((t) => (
-          <tr key={t.id} className="border-t border-slate-200 dark:border-slate-800"><td className="py-1">{t.date}</td><td>{t.symbol}</td><td className={t.side === "buy" ? "text-green-700 dark:text-green-400" : "text-red-600"}>{t.side === "buy" ? "Bought" : "Sold"}</td><td>{t.qty}</td><td>{inr(t.price, 2)}</td><td>{inr(t.amount)}</td>
+          <tr key={t.id} className="border-t border-slate-200 dark:border-slate-800"><td className="py-1">{t.date}</td>{member === null && <td>{t.member}</td>}<td>{t.symbol}</td><td className={t.side === "buy" ? "text-green-700 dark:text-green-400" : "text-red-600"}>{t.side === "buy" ? "Bought" : "Sold"}</td><td>{t.qty}</td><td>{inr(t.price, 2)}</td><td>{inr(t.amount)}</td>
             <td><button onClick={() => { if (confirm(`Delete this ${t.side} of ${t.symbol}?`)) del.mutate(t.id); }} className="text-xs text-slate-500 hover:text-red-600">delete</button></td></tr>))}</tbody></table></div></details>
   );
 }
@@ -228,7 +234,8 @@ function Home() {
   const sp = useSearchParams();
   const router = useRouter();
   const prefill = (sp.get("add") ?? "").toUpperCase();
-  const pf = useQuery({ queryKey: ["portfolio"], queryFn: api.portfolio });
+  const [member] = useMember();
+  const pf = useQuery({ queryKey: ["portfolio", member], queryFn: () => api.portfolio(member) });
   const refresh = useMutation({ mutationFn: api.pfRefresh, onSuccess: () => { ["portfolio", "pfhist"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })); qc.invalidateQueries({ queryKey: ["watchsummary"] }); } });
   const refreshed = useRef(false);
   useEffect(() => {   // once per visit, bring prices up to date if any holding is stale
@@ -241,15 +248,16 @@ function Home() {
       <div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold">My investments</h1>
         {!pf.data?.empty && <button onClick={() => refresh.mutate()} disabled={refresh.isPending} className="rounded border border-slate-300 px-3 py-1 text-sm dark:border-slate-700">{refresh.isPending ? "Updating prices…" : "Refresh prices"}</button>}
         {refresh.data && refresh.data.problems.length > 0 && <span className="text-xs text-amber-600">Could not update: {refresh.data.problems.map((x) => x.symbol).join(", ")}</span>}</div>
+      <FamilyBar member={member} p={pf.data} />
       {pf.isLoading && <div className="skeleton h-40" />}
       {pf.error && <p role="alert" className="text-sm text-red-600">{(pf.error as Error).message}</p>}
       {pf.data?.empty && <Welcome />}
-      {pf.data && !pf.data.empty && <Dashboard p={pf.data} />}
+      {pf.data && !pf.data.empty && <Dashboard p={pf.data} member={member} />}
       {pf.data && !pf.data.empty && <HoldingsReview />}
       <SwingMine />
-      {pf.data && <AngelOneCard compact={!pf.data.empty} onlyCount={pf.data.broker?.only.length ?? 0} />}
-      {pf.data && <AddForm prefill={prefill} onDone={changed} />}
-      <History />
+      {pf.data && <AngelOneCard compact={!pf.data.empty} onlyCount={pf.data.broker?.only.length ?? 0} member={member} />}
+      {pf.data && <AddForm prefill={prefill} onDone={changed} member={member} />}
+      <History member={member} />
       <p className="text-xs text-slate-500">Educational tool, not investment advice. Prices come from free public sources and can be delayed or wrong; check your broker for the real numbers. Profit and loss use the average price you paid; taxes are not included.</p>
     </div>
   );

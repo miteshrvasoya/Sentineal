@@ -11,23 +11,26 @@ const ago = (t: number | null) => {
 };
 
 /** Connect Angel One (read-only), import holdings, and save imported holdings into your own records with a purchase date. */
-export default function AngelOneCard({ onlyCount = 0, compact = false }: { onlyCount?: number; compact?: boolean }) {
+export default function AngelOneCard({ onlyCount = 0, compact = false, member = null }: { onlyCount?: number; compact?: boolean; member?: number | null }) {
+  const m = member ?? 1;
+  const people = useQuery({ queryKey: ["members"], queryFn: api.members, retry: false }).data ?? [];
+  const who = people.find((x) => x.id === m)?.name ?? "Me";
   const qc = useQueryClient();
-  const st = useQuery({ queryKey: ["broker"], queryFn: api.brokerStatus, retry: false });
+  const st = useQuery({ queryKey: ["broker", m], queryFn: () => api.brokerStatus(m), retry: false });
   const [date, setDate] = useState(today());
   const refreshAll = () => ["broker", "portfolio", "pfhist", "pftx", "watchsummary", "dstatus", "holdreview", "ideas"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
-  const sync = useMutation({ mutationFn: api.brokerSync, onSuccess: refreshAll });
-  const adopt = useMutation({ mutationFn: () => api.brokerAdopt(date), onSuccess: refreshAll });
+  const sync = useMutation({ mutationFn: () => api.brokerSync(member), onSuccess: refreshAll });
+  const adopt = useMutation({ mutationFn: () => api.brokerAdopt(date, member), onSuccess: refreshAll });
   const d = st.data;
   const r = sync.data;
   return (
     <section data-tour="angel-card" className="rounded-lg border border-slate-200 p-4 dark:border-slate-800">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className={compact ? "text-base font-semibold" : "text-xl font-semibold"}>Angel One</h2>
+        <h2 className={compact ? "text-base font-semibold" : "text-xl font-semibold"}>Angel One{people.length > 1 ? ` (${member === null ? "everyone with keys" : who})` : ""}</h2>
         <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] dark:bg-slate-700">read-only: can never place orders</span>
         {d && <span className={`text-sm ${d.configured ? "text-green-700 dark:text-green-400" : "text-amber-600"}`}>{d.configured ? "Connected" : "Not connected yet"}</span>}
         {d?.configured && <span className="text-xs text-slate-500">{d.holdings} holdings, last synced {ago(d.last_sync)}</span>}
-        <button onClick={() => sync.mutate()} disabled={sync.isPending} className="ml-auto rounded bg-indigo-600 px-3 py-1 text-sm text-white disabled:opacity-50">{sync.isPending ? "Syncing…" : "Sync my holdings"}</button>
+        <button onClick={() => sync.mutate()} disabled={sync.isPending} className="ml-auto rounded bg-indigo-600 px-3 py-1 text-sm text-white disabled:opacity-50">{sync.isPending ? "Syncing…" : member === null && people.length > 1 ? "Sync everyone" : people.length > 1 ? `Sync ${who}'s holdings` : "Sync my holdings"}</button>
       </div>
       {st.error && <p className="mt-1 text-sm text-slate-500">{(st.error as Error).message}</p>}
       {d && !d.configured && (

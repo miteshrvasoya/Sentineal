@@ -1,4 +1,5 @@
 "use client";
+import { api } from "@/lib/api";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMode } from "@/lib/mode";
@@ -41,6 +42,7 @@ export default function TourProvider({ children }: { children: React.ReactNode }
   const popRef = useRef<HTMLDivElement>(null);
   const [popH, setPopH] = useState(260);
   const symbolRef = useRef("RELIANCE");
+  const ipoRef = useRef("0");
 
   useEffect(() => setSeen(readSeen()), []);
 
@@ -60,6 +62,11 @@ export default function TourProvider({ children }: { children: React.ReactNode }
     if (t.advanced && mode !== "advanced") setMode("advanced");      // these tours show professional tools
     if (t.simple && mode !== "simple") setMode("simple");            // this one shows the beginner screens
     symbolRef.current = currentSymbol(window.location.pathname);
+    const im = window.location.pathname.match(/^\/ipo\/(\d+)/);
+    if (im) ipoRef.current = im[1];
+    else if (t.steps.some((x) => x.route?.includes("{ipo}"))) {   // pick an IPO that has data to show
+      api.ipoOverview().then((o) => { const pick = [...o.current, ...o.listed].find((x) => x.gmp_final !== null) ?? o.current[0] ?? o.listed[0]; if (pick) ipoRef.current = String(pick.id); }).catch(() => undefined);
+    }
     setIdx(0);
     setRect(null);
     setMissing(false);
@@ -67,7 +74,7 @@ export default function TourProvider({ children }: { children: React.ReactNode }
   }, [mode, setMode]);
 
   const step = tour?.steps[idx];
-  const routeFor = useCallback((r?: string) => (r ? r.replace("{symbol}", encodeURIComponent(symbolRef.current)) : undefined), []);
+  const routeFor = useCallback((r?: string) => (r ? r.replace("{symbol}", encodeURIComponent(symbolRef.current)).replace("{ipo}", ipoRef.current) : undefined), []);
 
   // Navigate to the step's page if needed, then find (and wait for) its target element.
   useEffect(() => {

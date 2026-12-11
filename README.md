@@ -28,7 +28,13 @@ Open the app and you land on **My investments** in **Simple** view: add what you
 
 **Angel One (optional, read-only):** put your SmartAPI details in `.env` (see the Angel One card in the app) to import your holdings automatically; every screen then includes the stocks you own.
 
-**IPOs (optional):** current and past Indian IPOs with GMP history, news and X posts, listing and later prices, fundamentals, and a study of whether buzz and GMP related to listing gains (IPOs page; `make ipo-check` tests the websites it reads).
+**Family portfolio:** add family members on My investments and view everyone together or one person at a time; each can have their own read-only Angel One keys in `.env` (`ANGEL_<KEYWORD>_API_KEY`, `_CLIENT_CODE`, `_PIN`, `_TOTP_SECRET`).
+
+**Progress tray:** every background job (collectors, syncs, refreshes, scheduler runs) shows a progress bar at the bottom right.
+
+**Browser sync:** the Chrome extension can read X inside your own logged-in Chrome (tick *Browser sync* in its popup), so no second window or login is needed.
+
+**IPOs (optional):** current and past Indian IPOs with GMP history, news and X posts, listing and later prices, fundamentals, subscription by investor group, a detailed GMP chart and table with CSV, and a study of whether buzz and GMP related to listing gains (IPOs page; `make ipo-check` tests the websites it reads).
 
 **Swing calls (optional):** capture stock calls posted on X and test what the price did next, per account, with honest statistics (Chrome extension in `extension/`, optional logged-in browser collector via `make swing-install` / `make swing-login`; see the Swing calls page and `docs/SWING_PLAN.md`).
 

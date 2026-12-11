@@ -60,6 +60,7 @@ It also ships an **interactive tour** in `frontend/lib/tours.ts`: add `data-tour
 - [x] 10A. Chat agent, NL screener, briefing, red flags, LLM eval, injection tests
 - [x] 11. Beginner mode, My Investments, Find stocks, full NSE search, OpenRouter
 - [x] 12. Angel One read-only holdings, owned stocks in every calculation, interactive chart
+- [x] 15. Subscription by group/day, detailed GMP chart and CSV table, progress tray for background jobs, family portfolio (members, per-member Angel One keys, combined view), extension browser sync: `app/members.py`, `ipo_subscription`, migrations 0006-0008, `GET /swing/browser/next`.
 - [x] 14. IPO module (GMP history, news and X buzz, listing and later prices, fundamentals, buzz/GMP study): `app/ipo/`, `/ipo` pages. Deferred: GMP history backfill from per-IPO pages, Reddit/Telegram buzz, allotment-chance calculator.
 - [x] 13. Swing-trading signals module (social calls vs what the price did next): extraction, event study, statistics, extension, logged-in browser collector, UI. See docs/SWING_PLAN.md. Deferred: Reddit/Telegram/news-pick collectors, optional LLM extraction, twikit plug-in.
 

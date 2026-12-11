@@ -113,13 +113,16 @@ export const api = {
   redFlags: (symbol: string) => get<RedFlags>(`/redflags/${encodeURIComponent(symbol)}`),
   redFlagsAll: () => get<RedFlagRow[]>("/redflags"),
   safetyEval: () => get<SafetyEval>("/llm/eval/safety"),
-  brokerStatus: () => get<BrokerStatus>("/broker/angelone/status"),
-  brokerSync: () => post<BrokerSync>("/broker/angelone/sync"),
-  brokerAdopt: (date: string) => postJson<{ added: number }>("/broker/angelone/adopt", { date }),
+  brokerStatus: (member = 1) => get<BrokerStatus>(`/broker/angelone/status?member=${member}`),
+  brokerSync: (member?: number | null) => post<BrokerSync>(`/broker/angelone/sync${member ? `?member=${member}` : ""}`),
+  brokerAdopt: (date: string, member?: number | null) => postJson<{ added: number }>("/broker/angelone/adopt", { date, member: member ?? null }),
   holdingsReview: () => get<{ holdings: HoldingReview[]; compared_with: number; disclaimer: string }>("/discover/holdings"),
-  portfolio: () => get<Portfolio>("/portfolio"),
-  pfHistory: () => get<PfHistory>("/portfolio/history"),
-  pfTxns: () => get<PfTxn[]>("/portfolio/transactions"),
+  portfolio: (member?: number | null) => get<Portfolio>(`/portfolio${member ? `?member=${member}` : ""}`),
+  pfHistory: (member?: number | null) => get<PfHistory>(`/portfolio/history${member ? `?member=${member}` : ""}`),
+  pfTxns: (member?: number | null) => get<PfTxn[]>(`/portfolio/transactions${member ? `?member=${member}` : ""}`),
+  members: () => get<Member[]>("/members"),
+  memberAdd: (name: string, env_key: string) => postJson<{ id: number; name: string; env_key: string }>("/members", { name, env_key }),
+  memberDelete: (id: number) => del<{ deleted: number; trades_deleted: number }>(`/members/${id}?confirm=true`),
   pfAdd: (t: PfTxnIn | { transactions: PfTxnIn[] }) => postJson<{ added: number; message: string; price_problems: string[] }>("/portfolio/transactions", t),
   pfDelete: (id: number) => del<{ deleted: number }>(`/portfolio/transactions/${id}`),
   pfRefresh: () => post<{ refreshed: number; problems: { symbol: string; error: string }[] }>("/portfolio/refresh"),
@@ -412,7 +415,7 @@ export type SafetyEval = {
   agent: { n: number; tool_choice_accuracy: number | null; answer_rate: number | null; withheld_rate: number | null; cited_rate: number | null; stopped: string | null };
 };
 
-export type PfPosition = { symbol: string; name: string; sector: string; qty: number; avg_cost: number; invested: number; price: number | null; price_as_of: string | null;
+export type PfPosition = { holders?: { member: string; qty: number }[]; symbol: string; name: string; sector: string; qty: number; avg_cost: number; invested: number; price: number | null; price_as_of: string | null;
   value: number | null; first_buy: string | null; realised: number; source?: "records" | "angelone"; needs_date?: boolean; pl?: number; pl_pct?: number | null; day_change?: number; day_change_pct?: number | null; stale_days: number | null; weight: number | null };
 export type PfCheck = { level: "high" | "medium" | "info" | "good"; title: string; text: string; symbols: string[] };
 export type Portfolio = {
@@ -421,10 +424,13 @@ export type Portfolio = {
     annual_return: number | null; annual_return_note: string | null; holdings: number; unpriced: string[] };
   positions: PfPosition[]; allocation: { by_sector: { sector: string; weight: number; value: number }[] };
   closed: { symbol: string; name: string; realised: number; bought: number; sold: number }[]; checkup: PfCheck[];
-  broker?: { connected: boolean; synced_at: number | null; count: number; only: string[]; mismatches: { symbol: string; records_qty: number; broker_qty: number }[] };
+  broker?: { connected: boolean; synced_at: number | null; count: number; only: string[]; mismatches: { symbol: string; records_qty: number; broker_qty: number; member?: string }[] };
+  members?: { id: number; name: string; holdings: number; value: number; invested: number; pl: number; pl_pct: number | null; share: number | null }[];
+  viewing?: { member: number | null; name: string };
 };
-export type PfTxn = { id: number; symbol: string; side: "buy" | "sell"; qty: number; price: number; fees: number; date: string; note: string; amount: number };
-export type PfTxnIn = { symbol: string; side: "buy" | "sell"; qty: number; price: number; date: string; fees?: number; note?: string };
+export type Member = { id: number; name: string; env_key: string; angel_configured: boolean; needs: string[]; transactions: number; broker_holdings: number };
+export type PfTxn = { member?: string; member_id?: number; id: number; symbol: string; side: "buy" | "sell"; qty: number; price: number; fees: number; date: string; note: string; amount: number };
+export type PfTxnIn = { member_id?: number; symbol: string; side: "buy" | "sell"; qty: number; price: number; date: string; fees?: number; note?: string };
 export type PfHistory = { points: { date: string; value: number; put_in: number }[]; note?: string };
 export type Idea = { owned?: boolean; symbol: string; sector: string; horizon: "short" | "long"; score: number | null; label: string; ranked: boolean; confidence: number; checks: string; risk: string;
   why: string[]; watch_out: string[]; change_my_mind: string[]; numbers: Record<string, number | null> };

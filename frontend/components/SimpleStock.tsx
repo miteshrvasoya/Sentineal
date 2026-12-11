@@ -43,8 +43,8 @@ export default function SimpleStock({ symbol }: { symbol: string }) {
   const flags = useQuery({ queryKey: ["redflags", symbol], queryFn: () => api.redFlags(symbol), retry: false });
   const watched = useQuery({ queryKey: ["watchlist"], queryFn: api.watchlist });
   const swing = useQuery({ queryKey: ["swstock", symbol], queryFn: () => api.swingStock(symbol), retry: false });
-  const txns = useQuery({ queryKey: ["pftx"], queryFn: api.pfTxns, retry: false });
-  const pfq = useQuery({ queryKey: ["portfolio"], queryFn: api.portfolio, retry: false });
+  const txns = useQuery({ queryKey: ["pftx"], queryFn: () => api.pfTxns(), retry: false });
+  const pfq = useQuery({ queryKey: ["portfolio"], queryFn: () => api.portfolio(), retry: false });
   const isWatched = !!watched.data?.includes(symbol);
   const toggle = useMutation({ mutationFn: () => (isWatched ? api.watchRemove(symbol) : api.watchAdd(symbol)), onSuccess: () => { qc.invalidateQueries({ queryKey: ["watchlist"] }); qc.invalidateQueries({ queryKey: ["watchsummary"] }); } });
   const ai = useMutation({ mutationFn: () => api.aiAnalyst(symbol) });

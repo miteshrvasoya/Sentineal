@@ -6,7 +6,7 @@
 // tour only, and add a matching section to content/GUIDE.md.
 
 export type Step = {
-  /** Page to show. `{symbol}` is replaced by the stock you are looking at (default RELIANCE). */
+  /** Page to show. `{symbol}` is replaced by the stock you are looking at (default RELIANCE); `{ipo}` by the id of an IPO that has data. */
   route?: string;
   /** Value of the data-tour attribute to spotlight. Omit for a centred card. */
   target?: string;
@@ -30,7 +30,21 @@ const NOTE = "Appears after you run a screen.";
 
 const RAW_TOURS: TourDef[] = [
   {
-    id: "phase-14", phase: "Phase 14", title: "IPOs: GMP, buzz and what happened next", isNew: true, advanced: false,
+    id: "phase-15", phase: "Phase 15", title: "Subscription, GMP detail, progress, family and browser sync", isNew: true, advanced: false,
+    blurb: "Subscription by investor group, a richer GMP chart and table, progress bars for background work, the whole family's investments, and using your own logged-in Chrome.",
+    steps: [
+      { title: "Four upgrades", body: "1. IPO subscription and a detailed GMP chart and table.\n2. A progress tray so you always know when something is running.\n3. Your whole family in one portfolio.\n4. Reading X through the Chrome you are already logged in to.\n\nNothing here is advice." },
+      { route: "/ipo/{ipo}", target: "ipo-gmp-data", title: "GMP data", body: "Every GMP reading day by day: the combined value, how far the websites disagreed, the listing price it implies (issue price plus GMP) and each website's own number. Download it as CSV. The chart above it now draws each website's line and a band for the day's range, and zooms to the last 10 days.", note: "Needs an IPO with GMP readings." },
+      { route: "/ipo/{ipo}", target: "ipo-subscription", title: "Subscription by investor group", body: "How many times the shares were applied for: retail (small investors), NII (rich individuals) and QIB (big institutions), against a dotted 1x line, with a day-by-day chart. Retail above 1x means a lottery; the page says roughly how many applications win. Type numbers in by hand if a website does not show them.", note: "Needs an IPO with subscription numbers or typed ones." },
+      { target: "activity-tray", title: "Work in progress", body: "While anything runs in the background, this box appears bottom right with a bar and a sentence about what it is doing now. A green tick means done, red means it failed and says why. The page refreshes itself when a job ends.", note: "Only visible while a job is running." },
+      { route: "/", target: "family-bar", title: "Whose investments?", body: "Add family members, then choose Everyone (all added together, with a card per person) or one person. Each person's trades are kept separate, so you can never sell shares that belong to someone else. A stock's row shows who holds how many.", note: "Appears on My investments." },
+      { route: "/", target: "angel-card", title: "Angel One for each person", body: "Each family member can have their own Angel One login. Put the keys in .env as ANGEL_<KEYWORD>_API_KEY, _CLIENT_CODE, _PIN and _TOTP_SECRET (the keyword you typed when adding them). 'Sync everyone' reads every connected account, read-only." },
+      { route: "/swing", target: "swing-sync", title: "Browser sync: use the Chrome you are logged in to", body: "Switch on 'Browser sync' in the extension popup. The extension opens a background tab in your own Chrome, reads your List or an IPO search, closes it and reports back, with the same limits and stop-at-first-block rule. No separate window, no second login. Chrome must be open." },
+      { title: "That is Phase 15", body: "Browser sync has only been tested against a stand-in page, not the real X. If it does nothing, open the extension popup: it says what it is waiting for. Remember that automating X can limit the account." },
+    ],
+  },
+  {
+    id: "phase-14", phase: "Phase 14", title: "IPOs: GMP, buzz and what happened next", advanced: false,
     blurb: "Track current IPOs and their grey market premium, then study how news, posts, subscription and GMP related to listing gains and later prices.",
     steps: [
       { title: "What this page is for", body: "An IPO is a company's first share sale to the public. The GMP (grey market premium) is an unofficial guess of how far above the issue price it will list. This module keeps the GMP, news and posts for every IPO, then checks what really happened at listing and afterwards.\n\nIt is for your own research. The GMP is a rumour, and the page never tells you to apply." },

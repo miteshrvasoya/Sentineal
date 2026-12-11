@@ -10,7 +10,8 @@ This table grows every phase. The newest row is on top.
 
 | Phase | Theme | One-line summary | Status |
 |---|---|---|---|
-| **14** | **IPOs: GMP, buzz and what happened next** | Current and past Indian IPOs with their grey market premium history, news and X posts, listing and later prices, company fundamentals, and a study of whether buzz, GMP and subscription related to listing gains | **NEW** |
+| **15** | **IPO subscription and GMP detail, background progress bars, family portfolio, browser sync** | IPO subscription by investor group and day, a detailed GMP chart and data table, a progress tray for every background job, everyone in the family in one portfolio view, and capturing X through your own logged-in Chrome | **NEW** |
+| 14 | IPOs: GMP, buzz and what happened next | Current and past Indian IPOs with their grey market premium history, news and X posts, listing and later prices, company fundamentals, and a study of whether buzz, GMP and subscription related to listing gains | **NEW** |
 | 13 | Swing calls: did the price follow the post? | Capture stock calls from X (Chrome extension, logged-in browser, paste), extract entry/target/stop, then test what the price did next with fair controls, per-account verdicts and pump/illiquidity filters | done |
 | 12 | Angel One holdings, my stocks everywhere, interactive chart | Read-only import of your Angel One holdings, every screen and calculation includes the stocks you own, and a hover/drag/measure price chart with your trades marked | done |
 | 11 | Beginner mode, My Investments, Find stocks, full search, OpenRouter | A Simple view for newcomers: track what you own with profit and loss and a portfolio check-up, plain-English short- and long-term ideas, search across all ~2,200 NSE companies, and free AI explanations through OpenRouter | done |
@@ -67,7 +68,56 @@ Every phase has an **interactive tour** inside the app, so you can see what it a
 
 ---
 
-## Phase 14: IPOs, GMP, buzz and what happened next (NEW)
+## Phase 15: subscription, GMP detail, progress bars, family portfolio, browser sync (NEW)
+
+> **Tour:** open the **Tour** menu and pick "Phase 15". Four independent upgrades, each answering a request. Still research, never advice.
+
+### What's new
+
+- **IPO subscription.** An IPO is *subscribed* N times when investors applied for N times the shares on offer. Each IPO page now shows it **by investor group** as bars against a dotted 1x line: **Retail** (small investors, like you), **NII/HNI** (rich individuals) and **QIB** (big institutions), plus the overall figure, a **day-by-day chart**, and a rough "about 1 application in N gets shares" estimate for retail. Numbers come from the IPO websites (the three group columns are picked up by header words) or by typing/pasting them.
+- **Detailed GMP.** The GMP chart now draws each website's own line, a shaded band for the day's low-to-high spread, the **listing price the GMP implies** (issue price + GMP), and zooms to the last 10 days. Under it is a **GMP data table**: per day the combined value, % of price, change from the day before, range, implied listing price and every website's reading, with **Download as CSV**.
+- **Progress bars everywhere.** Anything that runs in the background (collecting from X, updating IPOs, filling history, refreshing prices, syncing Angel One, recomputing swing calls, and the scheduler's jobs) now appears in a **"Working in the background" tray** at the bottom right with a bar, a plain sentence about what it is doing right now, and a green tick or a red error when it ends. When a job ends the page refreshes its own numbers.
+- **Family portfolio.** On **My investments**, add family members (name, optionally an Angel One key word). Pick **Everyone** (all added together, with a card per person and "who holds how many shares" under each stock) or one person. Every calculation (value, profit, yearly return, growth chart, check-up, red flags, briefing, watch list) includes everybody's stocks. Each person can have their own Angel One login.
+- **Browser sync (use the browser you are already logged in to).** The Chrome extension now has a **Browser sync** switch. When it is on, the extension itself opens a background tab in *your* Chrome (where you are already logged in to X), reads your List or the next IPO search, closes the tab and reports back, with the same limits as the other collectors. No second window, no second login, no password handled by the app.
+
+### Where to find it
+
+- IPO page for any IPO: sections *GMP and buzz*, **GMP data** and **Subscription by investor group**.
+- Bottom right of every page: the activity tray (only visible while something is running or just finished).
+- **My investments**: the **Whose investments?** bar under the title.
+- Swing calls page: section **1b. Browser sync**; the extension popup has the switch and a "Check now" button.
+
+### Try it
+
+1. Open an IPO, add a few GMP readings and subscription numbers by hand; watch the bars, the band and the CSV button.
+2. Press **Fill history** on the IPOs page: the tray shows a bar with "n news left".
+3. On My investments press **+ Add a family member**, add "Dad", add a trade for them, then switch between **Everyone**, **Me** and **Dad**.
+4. Install/reload the extension, tick **Browser sync**, keep Chrome open and logged in to X, press **Check now**.
+
+### How it works (engineering view)
+
+- **Subscription.** Table `ipo_subscription` holds one reading per IPO, day and category (latest of the day wins); the IPO row keeps the newest values so lists stay fast. List-page parsing adds retail/NII/QIB columns by header words. "Chance" is simply 1 / retail subscription above 1x; it is a lottery, not a promise.
+- **GMP table.** `gmp_series` now also returns one row per day (median, low, high, count, change, implied price, per-site values) and a summary. The chart reads the same rows, so chart and table cannot disagree.
+- **Jobs.** The `jobs` table (already used for model runs) gained a `detail` sentence. `jobs.tracked()` is an async context manager that records any long request as a job with a progress callback, so ordinary endpoints keep their return shape. `GET /jobs/active` lists running jobs plus ones finished in the last 12 seconds; jobs left "running" by a crash are closed at startup. The tray polls every 1.5 s while something runs, every 3 s otherwise.
+- **Family.** Table `members` (id 1 is always "Me"); `member_id` on `portfolio_txns` and `broker_holdings` (whose primary key grew, so migration 0008 copies the table). **Each person's trades are replayed separately** (you cannot sell shares your father owns), then positions are added per stock. Per-person Angel One keys are read from `.env` at the time of use: `ANGEL_<KEYWORD>_API_KEY`, `_CLIENT_CODE`, `_PIN`, `_TOTP_SECRET`; they are never stored in the database or sent to the browser. A plain SQLite file from an older version is upgraded in place on start (missing columns added, no data touched).
+- **Browser sync.** The server decides what to read next (`GET /swing/browser/next`: your List, or the IPO most in need of a search) under the same gating file as the other collectors (spacing, daily budget, back-off). The extension opens it in an inactive tab, the content script scrolls like a person, and posts go back with `POST /swing/browser/report`. A block ("unusual activity", login wall, CAPTCHA) stops everything and backs off. Why not just attach to your Chrome? Chrome 136+ refuses the remote-debugging port on your everyday profile (a protection against malware), so an extension is the supported way in.
+
+### Ideas explained
+
+- **Subscription as demand.** Retail subscription is the shares small investors asked for; QIB is the professionals' view. Strong QIB demand is considered a better sign than retail-only excitement, but the study page measures whether any of it predicted listing gains.
+- **Allotment odds.** Above 1x retail, the shares go by lottery: one application per person (PAN) gets at most one lot.
+- **Aggregation without double-counting.** Family totals are sums of per-person positions, not one big ledger, which is what keeps sells honest.
+
+### How far to trust it
+
+- **Browser sync is untested against the real X** (my environment cannot reach it). It is tested with a real Chrome plus the extension against a stand-in page. Background tabs may load only the first screen of posts, and the Chrome window must be open. Automating X breaks its terms; the extension reads only what your own logged-in session shows, but the risk to the account is yours.
+- Website column names for subscription differ by site; if a site's layout changed, enter the numbers by hand.
+- The family view assumes everyone's trades are recorded honestly; Angel One holdings carry no purchase dates, as before.
+- Nothing here is advice.
+
+---
+
+## Phase 14: IPOs, GMP, buzz and what happened next
 
 > **Tour:** open the **Tour** menu and pick "Phase 14". Everything here is for your own research, never advice.
 
