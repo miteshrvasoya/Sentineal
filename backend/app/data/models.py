@@ -332,6 +332,16 @@ class IpoSub(Base):
     source: Mapped[str] = mapped_column(String(40), default="")
 
 
+class PulseStock(Base):
+    """A company found through live stock search that is not in the bundled NSE list, with the sector it was placed in."""
+    __tablename__ = "pulse_stocks"
+    symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(160), default="")
+    sector: Mapped[str] = mapped_column(String(40), default="")
+    exchange: Mapped[str] = mapped_column(String(8), default="NSE")
+    found_at: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
 class MarketNews(Base):
     """A market, economy or world headline, and which news themes ("drivers") it touches and in which direction."""
     __tablename__ = "market_news"

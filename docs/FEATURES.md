@@ -134,7 +134,7 @@ Endpoints: `POST /ai/analyst/{symbol}`, `POST /ai/explain-model/{symbol}`, `POST
 
 ## Phase 16: news impact (`app/pulse/`, `config/impact.yaml`)
 
-`GET /pulse?days=&top=` (themes with headlines and net direction, `benefit`, `hurt`, `mine`, `articles`), `POST /pulse/refresh?force=` (20-minute throttle unless forced; tracked job `pulse_refresh`), `GET /pulse/stock/{symbol}` (its exposure tags). Table `market_news` (migration 0009). Scheduler job `pulse_news` (hourly). The yaml file is re-read on restart; tags, themes, sector defaults and per-company overrides are all in it.
+`GET /pulse?days=&top=` (themes with headlines and net direction, `benefit`, `hurt`, `mine`, `articles`), `POST /pulse/refresh?force=` (20-minute throttle unless forced; tracked job `pulse_refresh`), `GET /pulse/stock/{symbol}` (its exposure tags). `GET /pulse/search?q=` (company or sector, live fallback, remembers new companies). Tables `market_news` (0009) and `pulse_stocks` (0010). Sectors for unlisted companies come from `name_rules` in the yaml; refresh also runs live sector discovery. Scheduler job `pulse_news` (hourly). The yaml file is re-read on restart; tags, themes, sector defaults and per-company overrides are all in it.
 
 ## Phase 15: subscription, progress, family, browser sync
 

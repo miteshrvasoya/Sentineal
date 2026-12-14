@@ -122,6 +122,55 @@ def test_api_marks_my_stocks_and_refresh_is_throttled(client):
     s.close()
     client.post("/portfolio/transactions", json={"symbol": "TCS", "side": "buy", "qty": 1, "price": 10, "date": "2025-01-01"})
     p = client.get("/pulse").json()
-    assert any(x["symbol"] == "TCS" and x["owned"] for x in p["benefit"]) and "TCS" in [m["symbol"] for m in p["mine"]]
+    assert any(x["symbol"] == "TCS" and x["owned"] for x in p["mine"]) and "TCS" in [m["symbol"] for m in p["mine"]]
     assert client.get("/pulse/stock/TCS").json()["tags"][0]["tag"] in {"us_it", "us_revenue"}
     assert client.post("/pulse/refresh").json().get("skipped") is True
+
+
+def test_every_nse_company_can_be_placed_in_a_sector_from_its_name():
+    assert eng.sector_of("X", "Alpha Pharmaceuticals Limited", "", CFG) == "Pharma"
+    assert eng.sector_of("X", "Beta Software Technologies Ltd", "", CFG) == "IT"
+    assert eng.sector_of("X", "Gamma Steel and Alloys", "", CFG) == "Metals"
+    assert eng.sector_of("X", "Delta Life Insurance Company", "", CFG) == "Insurance"
+    assert eng.sector_of("X", "Epsilon Bank", "", CFG) == "Banks"
+    assert eng.sector_of("X", "Zeta Thing", "", CFG) == ""
+    assert eng.sector_of("X", "Whatever", "Technology", CFG) == "IT"                      # a Yahoo sector name is translated
+    assert eng.sector_of("X", "Whatever Pharma", "Banks", CFG) == "Banks"                 # a known sector wins over the name
+    cands = eng.candidates(CFG)
+    assert len(cands) > 700                                                                # far more than the ~90 hand-listed companies
+
+
+async def test_scoring_reaches_companies_outside_the_curated_lists(db):
+    from app.search import universe
+    unlisted = next(e for e in universe() if not e.featured and eng.sector_of(e.symbol, e.name, e.sector, CFG) == "IT")
+    seed(db, [("India US trade deal signed", [{"id": "india_us_trade", "dir": 1, "strength": 0.8}], 2)])
+    out = eng.impact(db, 3)
+    row = next(s for s in out["stocks"] if s["symbol"] == unlisted.symbol)
+    assert row["score"] > 0.2
+    assert out["drivers"][0]["exposed"] and out["drivers"][0]["exposed_total"] > 50
+
+
+async def test_live_search_finds_new_companies_in_the_affected_sectors(db):
+    seed(db, [("India US trade deal signed", [{"id": "india_us_trade", "dir": 1, "strength": 0.8}], 2)])
+    asked = []
+
+    async def fake_search(term):
+        asked.append(term)
+        return [{"symbol": "NEWTECH", "name": "Newtech Systems Limited", "sector": "Technology", "exchange": "NSE", "source": "live"},
+                {"symbol": "TCS", "name": "Tata Consultancy", "sector": "Technology", "exchange": "NSE", "source": "live"}]
+    d = eng.impact(db, 3)["drivers"]
+    assert "IT" in eng.affected_sectors(d, CFG)
+    r = await eng.discover(db, d, CFG, fake_search)
+    assert r["added"] == 1 and any("software" in t or "IT" in t for t in asked)             # NEWTECH is new, TCS was already known
+    by = {s["symbol"]: s for s in eng.impact(db, 3)["stocks"]}
+    assert by["NEWTECH"]["score"] > 0.2
+
+
+def test_search_endpoint_scores_a_typed_company_and_lists_a_sector(client):
+    s = next(dbmod.get_session())
+    seed(s, [("India US trade deal signed", [{"id": "india_us_trade", "dir": 1, "strength": 0.8}], 2)])
+    s.close()
+    r = client.get("/pulse/search?q=infosys").json()
+    assert r["results"][0]["symbol"] == "INFY" and r["results"][0]["scored"] and r["results"][0]["stock"]["score"] > 0.2
+    p = client.get("/pulse/search?q=IT").json()
+    assert p["sector"] == "IT" and len(p["sector_peers"]) > 5

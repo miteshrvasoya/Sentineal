@@ -236,3 +236,59 @@ stocks:
   SBIN:       {rate_sensitive: 0.5, infra_capex: 0.3}
   HDFCBANK:   {fii_heavy: 1.0}
   RELIANCE:   {crude_producer: 0.4, telecom: 0.4, domestic: 0.4}
+
+# Companies outside the curated lists get a sector from words in their NAME (first rule that matches wins).
+# This is a rough guess that makes all ~2,200 NSE companies scoreable; correct any of them under `stocks:` above or in data/popular.csv.
+name_rules:
+  - {sector: Insurance, match: '\b(insurance|assurance)\b'}
+  - {sector: Banks, match: '\bbank\b'}
+  - {sector: Financials, match: '\b(financ\w*|finserv|capital|credit|leasing|microfin\w*|nbfc|asset management|securities|broking|stock exchange)\b'}
+  - {sector: Pharma, match: '\b(pharma\w*|laborator\w*|drugs?|biotech\w*|lifesciences?|life sciences|remed\w*|medicines?|biologics?|formulations?)\b'}
+  - {sector: Healthcare, match: '\b(hospitals?|healthcare|health care|diagnostics?|medical|pathlabs?)\b'}
+  - {sector: Defence, match: '\b(defence|defense|ordnance|shipyards?|aeronautics|dynamics|shipbuilders)\b'}
+  - {sector: Telecom, match: '\b(telecom\w*|communications?|broadband|towers?|teleservices|tele)\b'}
+  - {sector: Aviation, match: '\b(airlines?|aviation|airports?|aero)\b'}
+  - {sector: Cement, match: '\b(cements?)\b'}
+  - {sector: Realty, match: '\b(realty|realtors?|developers|properties|estates?|housing|township|land)\b'}
+  - {sector: Power, match: '\b(power|electric\w*|solar|renewables?|wind|transmission|hydro|thermal)\b'}
+  - {sector: Energy, match: '\b(oil|petroleum|petro\w*|gas|refiner\w*|energy|lubricants?)\b'}
+  - {sector: Chemicals, match: '\b(chemicals?|fertili[sz]ers?|pesticides?|agrochem\w*|dyes?|polymers?|paints?|plastics?|resins?|pigments?|rubber)\b'}
+  - {sector: Metals, match: '\b(steels?|alloys?|metals?|aluminium|aluminum|zinc|copper|iron|ispat|mining|minerals?|coal|castings?|tubes?|pipes?)\b'}
+  - {sector: Auto, match: '\b(motors?|autos?|automotive|tyres?|tires?|tractors?|forgings?|wheels|bearings?|vehicles?|automobiles?|auto components?)\b'}
+  - {sector: IT, match: '\b(software|technolog\w*|infotech|info systems|infosystems|digital|cyber|data|computers?|it services|systems|solutions|softech|infocom)\b'}
+  - {sector: Infrastructure, match: '\b(construction|infra\w*|engineer\w*|projects?|buildcon|contractors?|ports?|logistics|shipping|railways?|roads?)\b'}
+  - {sector: FMCG, match: '\b(foods?|beverages?|tea|coffee|sugars?|dairy|biscuits?|spices|edible|consumer products|agro products|brewer\w*|distiller\w*|tobacco|cigarettes?)\b'}
+  - {sector: Consumer, match: '\b(textiles?|apparels?|garments?|fashion|retail|jewel\w*|lifestyle|hotels?|resorts?|entertainment|media|footwear|furniture|appliances|brands?|ventures)\b'}
+
+# Used to discover companies that are not in the bundled NSE list (newer listings, BSE-only) through the live stock search.
+sector_search:
+  IT: ["IT services", "software"]
+  Pharma: ["pharmaceuticals", "drug maker"]
+  Banks: ["bank"]
+  Financials: ["finance company"]
+  Auto: ["auto components", "motors"]
+  FMCG: ["foods", "consumer products"]
+  Energy: ["oil gas", "petroleum"]
+  Metals: ["steel", "aluminium"]
+  Chemicals: ["chemicals", "specialty chemicals"]
+  Infrastructure: ["infrastructure", "construction"]
+  Power: ["power", "renewable energy"]
+  Telecom: ["telecom"]
+  Realty: ["realty", "developers"]
+  Defence: ["defence", "aerospace"]
+  Aviation: ["airlines"]
+  Cement: ["cement"]
+
+# Yahoo Finance sector names -> this file's sector names (used for live-search results)
+yahoo_sectors:
+  "Technology": IT
+  "Healthcare": Pharma
+  "Financial Services": Financials
+  "Energy": Energy
+  "Basic Materials": Metals
+  "Consumer Defensive": FMCG
+  "Consumer Cyclical": Consumer
+  "Industrials": Infrastructure
+  "Utilities": Power
+  "Real Estate": Realty
+  "Communication Services": Telecom

@@ -77,6 +77,7 @@ Every phase has an **interactive tour** inside the app, so you can see what it a
 
 - **News impact page** (`/pulse`, under **News & markets**). It reads market-wide headlines, files each under the **themes** it touches (India-US trade, tariffs, trade pacts, US tech spending and visas, the US economy and the Fed, the rupee, crude oil, RBI rates, inflation, monsoon, budget and capex, defence orders, metal prices, US FDA, foreign investor flows, geopolitics, electronics, telecom, gold, GST), and shows which companies each theme may **help or hurt**, with a plain reason and the headline behind it. Your holdings and watch list are pulled to the top.
 - **Your example, worked through.** "India and US agree a trade deal" is positive news for the theme *India and US trade talks*. That theme helps companies tagged as earning money from the US (TCS, Infosys, generic drug makers...) and, less, exporters in general. So they appear under **May benefit**, with the explanation "helps because it earns a large part of its money from US clients". A bad headline flips the sign.
+- **Check any company or sector.** A search box on the page: type "Infosys", a small company, or "pharma" and get its exposure and today's effect at once, including companies that are not in the bundled list (found live). Each theme box also lists the **most exposed companies** across the whole market, not only yours.
 - **Grouped pages.** The top bar has five groups (My investments, News & markets, Ideas, Ask, Learn) and tabs under it switch between related pages, instead of thirteen separate links. News & markets holds News impact, Briefing, Market and Screener (the last three in Advanced view); Ideas holds Find stocks, Swing calls and IPOs. Web addresses are unchanged. My investments also shows a short "News that may affect your stocks" card, so you rarely need to leave it.
 
 ### Where to find it
@@ -106,7 +107,8 @@ Every phase has an **interactive tour** inside the app, so you can see what it a
 ### How far to trust it
 
 - **The map is my judgement, not measured data.** Check it, and edit it. Whether these relations actually showed up in prices is not tested here (a future backtest could do that).
-- **Coverage.** Only companies with a sector in the app's lists (about 90 well-known ones) or an entry in the file are scored.
+- **Coverage.** Every NSE company is scored. Sectors come from the app's lists (about 90 well-known companies), else are **guessed from words in the company name** ("... Pharmaceuticals" -> Pharma) using `name_rules` in the yaml file, so some will be wrong; companies with no recognisable word are skipped. Fix any by adding them under `stocks:`.
+- **Live discovery.** After reading the news, the app searches live (Yahoo Finance's public search, the same one as the search box) for companies in the sectors that are affected, and remembers the new ones (newer listings, BSE-only) in `pulse_stocks`. Typing any company or sector in **Check any company or sector** does the same on demand. If Yahoo is unreachable, only the bundled list is used.
 - **I could not read Google News from my environment.** The reader is tested on a stand-in feed; if it returns nothing on your machine, press the button again and check your internet connection.
 - Tone scoring can mistake sarcasm or mixed headlines; the "unclear direction" rule skips many but not all of them. Nothing here is advice.
 

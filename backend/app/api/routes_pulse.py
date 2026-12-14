@@ -47,6 +47,28 @@ async def refresh(days: int = Query(3, ge=1, le=14), force: bool = False, db: Se
         return await eng.refresh(db, days, progress=progress)
 
 
+@router.get("/pulse/search")
+async def search_pulse(q: str = Query(..., min_length=2, max_length=60), days: int = Query(3, ge=1, le=14), db: Session = Depends(get_session)) -> dict:
+    """Type any company (or a sector word such as "pharma"): finds it, live if it is not in the bundled list, and shows how today's news affects it."""
+    from app.search import search
+    cfg = eng.load_config()
+    rows = await search(q, 8, True)
+    eng.remember(db, rows, cfg)
+    out = eng.impact(db, days)
+    by = {s["symbol"]: s for s in out["stocks"]}
+    owned, watch = set(pf.holding_symbols(db)), set(get_watchlist(db))
+    res = []
+    for r in rows:
+        sec = eng.sector_of(r["symbol"], r["name"], r.get("sector", ""), cfg)
+        hit = by.get(r["symbol"])
+        res.append({"symbol": r["symbol"], "name": r["name"], "sector": sec, "exchange": r.get("exchange", "NSE"), "live": r.get("source") == "live",
+                    "scored": hit is not None, "stock": hit, "owned": r["symbol"] in owned, "watched": r["symbol"] in watch,
+                    "tags": [{"tag": t, "weight": w, "meaning": cfg.tags.get(t, t)} for t, w in sorted(eng.stock_tags(r["symbol"], sec, cfg).items(), key=lambda x: -abs(x[1]))][:4]})
+    sector_hit = next((k for k in cfg.sectors if k.lower() == q.strip().lower()), None)
+    peers = [s for s in out["stocks"] if sector_hit and s["sector"] == sector_hit][:20]
+    return clean({"query": q, "results": res, "sector": sector_hit, "sector_peers": peers, "drivers": [{"id": d["id"], "label": d["label"], "read": d["read"]} for d in out["drivers"][:6]]})
+
+
 @router.get("/pulse/stock/{symbol}")
 def stock_pulse(symbol: str, days: int = Query(3, ge=1, le=14), db: Session = Depends(get_session)) -> dict:
     sym = symbol.upper()

@@ -23,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import ROOT
-from app.data.models import MarketNews
+from app.data.models import MarketNews, PulseStock
 from app.providers.news_util import parse_ts, strip_html
 
 URL = "https://news.google.com/rss/search"
@@ -51,6 +51,9 @@ class Config:
     drivers: dict[str, Driver]
     sectors: dict[str, dict[str, float]]
     stocks: dict[str, dict[str, float]]
+    name_rules: list[tuple[re.Pattern, str]]
+    sector_search: dict[str, list[str]]
+    yahoo_sectors: dict[str, str]
 
 
 def _rx(words: list[str], raw: bool = False) -> list[re.Pattern]:
@@ -63,7 +66,8 @@ def load_config(path: str | None = None) -> Config:
     drivers = {x["id"]: Driver(x["id"], x["label"], x["kind"], x["query"], _rx(x["match"], True), _rx(x.get("up", [])), _rx(x.get("down", [])),
                                {k: float(v) for k, v in x["effects"].items()}, x.get("why", "")) for x in d["drivers"]}
     return Config(d["tags"], drivers, {k: {t: float(w) for t, w in v.items()} for k, v in d["sectors"].items()},
-                  {k.upper(): {t: float(w) for t, w in v.items()} for k, v in d["stocks"].items()})
+                  {k.upper(): {t: float(w) for t, w in v.items()} for k, v in d["stocks"].items()},
+                  [(re.compile(r["match"], re.I), r["sector"]) for r in d.get("name_rules", [])], d.get("sector_search", {}), d.get("yahoo_sectors", {}))
 
 
 def classify(title: str, sentiment: float, cfg: Config | None = None) -> list[dict[str, Any]]:
@@ -96,11 +100,33 @@ def decay(age_s: float) -> float:
     return 0.5 ** (max(0.0, age_s) / 3600.0 / HALF_LIFE_H)
 
 
-def candidates(cfg: Config | None = None) -> list[tuple[str, str, str]]:
-    """(symbol, name, sector) for every company the map knows about."""
+def sector_of(symbol: str, name: str, sector: str = "", cfg: Config | None = None) -> str:
+    """The sector to use for a company: the one we know, else a guess from the words in its name ("Sun Pharma Ltd" -> Pharma)."""
+    cfg = cfg or load_config()
+    if sector in cfg.sectors:
+        return sector
+    if sector in cfg.yahoo_sectors:
+        return cfg.yahoo_sectors[sector]
+    for rx, sec in cfg.name_rules:
+        if rx.search(name):
+            return sec
+    return ""
+
+
+def candidates(cfg: Config | None = None, db: Session | None = None) -> list[tuple[str, str, str]]:
+    """(symbol, name, sector) for every company we can place in a sector: the whole NSE list (sector guessed from the name where unknown)
+    plus companies found through live search."""
     from app.search import universe
     cfg = cfg or load_config()
-    return [(e.symbol, e.name, e.sector) for e in universe() if e.sector in cfg.sectors or e.symbol in cfg.stocks]
+    out: dict[str, tuple[str, str, str]] = {}
+    for e in universe():
+        sec = sector_of(e.symbol, e.name, e.sector, cfg)
+        if sec in cfg.sectors or e.symbol in cfg.stocks:
+            out[e.symbol] = (e.symbol, e.name, sec)
+    if db is not None:
+        for x in db.scalars(select(PulseStock)):
+            out.setdefault(x.symbol, (x.symbol, x.name, x.sector))
+    return list(out.values())
 
 
 def impact(db: Session, days: int = 3, now: int | None = None, cfg: Config | None = None) -> dict[str, Any]:
@@ -129,7 +155,7 @@ def impact(db: Session, days: int = 3, now: int | None = None, cfg: Config | Non
         n = d["net"]
         d["read"] = ("rising" if n > 0 else "falling" if n < 0 else "mixed") if k else ("good news" if n > 0.15 else "bad news" if n < -0.15 else "mixed news")
     stocks = []
-    for sym, name, sector in candidates(cfg):
+    for sym, name, sector in candidates(cfg, db):
         tags = stock_tags(sym, sector, cfg)
         raw, why = 0.0, []
         for did, d in drv.items():
@@ -148,7 +174,21 @@ def impact(db: Session, days: int = 3, now: int | None = None, cfg: Config | Non
         score = math.tanh(raw / 1.5)
         stocks.append({"symbol": sym, "name": name, "sector": sector, "score": round(score, 3), "raw": round(raw, 3), "why": why[:4],
                        "label": "may benefit" if score > 0.12 else "may be hurt" if score < -0.12 else "slight"})
-    stocks.sort(key=lambda s: -s["score"])
+    from app.search import universe
+    well_known = {e.symbol for e in universe() if e.featured}
+    stocks.sort(key=lambda s: (-s["score"], s["symbol"] not in well_known, s["symbol"]))          # among equals, well-known companies first
+    by_sym = {s["symbol"]: s for s in stocks}
+    for did, d in drv.items():
+        dr = cfg.drivers[did]
+        sign = 1 if d["net"] >= 0 else -1
+        rank = []
+        for sym, name, sector in candidates(cfg, db):
+            e = sum(dr.effects.get(t, 0.0) * w for t, w in stock_tags(sym, sector, cfg).items())
+            if abs(e) >= 0.3:
+                rank.append((e * sign, sym, name, sector))
+        rank.sort(key=lambda x: -abs(x[0]))
+        d["exposed"] = [{"symbol": sym, "name": name, "sector": sector, "helped": v > 0, "score": by_sym.get(sym, {}).get("score")} for v, sym, name, sector in rank[:8]]
+        d["exposed_total"] = len(rank)
     return {"days": days, "n_articles": len(rows), "drivers": sorted(drv.values(), key=lambda d: -abs(d["net"])), "stocks": stocks, "articles": arts[:60],
             "note": "A rule-of-thumb map of who is exposed to which kind of news, not a forecast. News can already be in the price."}
 
@@ -211,7 +251,7 @@ def store(db: Session, items: list[dict[str, Any]], cfg: Config | None = None, n
     return {"new": len(fresh), "with_themes": kept}
 
 
-async def refresh(db: Session, days: int = 3, get: Getter | None = None, progress: Callable[..., None] | None = None, pause: float = 0.6) -> dict[str, Any]:
+async def refresh(db: Session, days: int = 3, get: Getter | None = None, progress: Callable[..., None] | None = None, pause: float = 0.6, search: Callable[..., Awaitable[list[dict]]] | None = None) -> dict[str, Any]:
     """Search Google News (keyless RSS) for each theme and a few broad market queries, store and classify what is new."""
     import asyncio
     cfg = load_config()
@@ -229,7 +269,62 @@ async def refresh(db: Session, days: int = 3, get: Getter | None = None, progres
             errors += 1
         if pause:
             await asyncio.sleep(pause)
-    return {"queries": len(qs), "new": new, "with_themes": themed, "errors": errors, "at": int(time.time())}
+    found = {"searched": 0, "added": 0}
+    if new or themed:
+        if progress:
+            progress(0.92, "Looking for more companies in the affected sectors")
+        found = await discover(db, impact(db, days, cfg=cfg)["drivers"], cfg, search)
+    return {"queries": len(qs), "new": new, "with_themes": themed, "errors": errors, "at": int(time.time()), "companies_searched": found["searched"], "companies_added": found["added"]}
+
+
+def affected_sectors(drivers: list[dict[str, Any]], cfg: Config, limit: int = 6) -> list[str]:
+    """Sectors most exposed to the themes currently in the news."""
+    score: dict[str, float] = {}
+    for d in drivers:
+        if abs(d["net"]) < 0.15:
+            continue
+        eff = cfg.drivers[d["id"]].effects
+        for sec, tags in cfg.sectors.items():
+            e = abs(sum(eff.get(t, 0.0) * w for t, w in tags.items()))
+            if e >= 0.4:
+                score[sec] = score.get(sec, 0.0) + e * abs(d["net"])
+    return [k for k, _ in sorted(score.items(), key=lambda x: -x[1])[:limit]]
+
+
+def remember(db: Session, rows: list[dict[str, Any]], cfg: Config, hint_sector: str = "") -> int:
+    """Keep companies found by live search that the bundled NSE list does not have, so later scoring includes them."""
+    from app.search import universe
+    known = {e.symbol for e in universe()}
+    have = {x for x, in db.query(PulseStock.symbol)}
+    added = 0
+    for r in rows:
+        sym = r["symbol"]
+        if sym in known or sym in have:
+            continue
+        sec = sector_of(sym, r["name"], r.get("sector", ""), cfg) or hint_sector
+        if sec not in cfg.sectors:
+            continue
+        db.add(PulseStock(symbol=sym, name=r["name"][:160], sector=sec, exchange=r.get("exchange", "NSE"), found_at=int(time.time())))
+        have.add(sym)
+        added += 1
+    db.commit()
+    return added
+
+
+async def discover(db: Session, drivers: list[dict[str, Any]], cfg: Config, search: Callable[..., Awaitable[list[dict]]] | None = None) -> dict[str, int]:
+    """Search for companies in the sectors the news touches (newer listings, BSE-only names): the bundled list is not the limit."""
+    if search is None:
+        from app.search import search_live as search
+    searched = added = 0
+    for sec in affected_sectors(drivers, cfg):
+        for term in cfg.sector_search.get(sec, [])[:2]:
+            searched += 1
+            try:
+                rows = await search(term)
+            except Exception:  # noqa: BLE001
+                continue
+            added += remember(db, rows, cfg, sec)
+    return {"searched": searched, "added": added}
 
 
 def last_fetch(db: Session) -> int | None:
