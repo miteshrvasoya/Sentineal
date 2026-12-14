@@ -10,7 +10,8 @@ This table grows every phase. The newest row is on top.
 
 | Phase | Theme | One-line summary | Status |
 |---|---|---|---|
-| **16** | **News impact and grouped pages** | Market-wide headlines sorted into themes (trade deal, oil, rupee, rates, monsoon...), mapped to the companies they usually help or hurt, with reasons, plus related pages grouped under shared tabs | **NEW** |
+| **17** | **Today page, setup check, automatic refresh** | One home page for your money, news on your stocks, to-dos and open IPOs; a plain checklist of what works; stale data refreshes itself and the scheduler is on by default | **NEW** |
+| 16 | News impact and grouped pages | Market-wide headlines sorted into themes (trade deal, oil, rupee, rates, monsoon...), mapped to the companies they usually help or hurt, with reasons, plus related pages grouped under shared tabs | done |
 | 15 | IPO subscription and GMP detail, background progress bars, family portfolio, browser sync** | IPO subscription by investor group and day, a detailed GMP chart and data table, a progress tray for every background job, everyone in the family in one portfolio view, and capturing X through your own logged-in Chrome | done |
 | 14 | IPOs: GMP, buzz and what happened next | Current and past Indian IPOs with their grey market premium history, news and X posts, listing and later prices, company fundamentals, and a study of whether buzz, GMP and subscription related to listing gains | **NEW** |
 | 13 | Swing calls: did the price follow the post? | Capture stock calls from X (Chrome extension, logged-in browser, paste), extract entry/target/stop, then test what the price did next with fair controls, per-account verdicts and pump/illiquidity filters | done |
@@ -69,7 +70,39 @@ Every phase has an **interactive tour** inside the app, so you can see what it a
 
 ---
 
-## Phase 16: news impact and grouped pages (NEW)
+## Phase 17: Today, setup check, automatic refresh (NEW)
+
+> **Tour:** open the **Tour** menu and pick "Phase 17". Makes the app usable without knowing which button to press. Still research, never advice.
+
+### What's new
+
+- **Today page** (`/today`, first item in the top bar, and where the app opens on your first visit). It answers: what happened to my money, which of my stocks may be affected by news, what needs attention, which IPOs are open, and is the data fresh.
+- **Setup check** (`/setup`). A checklist (database, prices, Yahoo, news, automatic refresh, holidays, plus optional IPO data, AI, Angel One and the Chrome extension) with a plain "what to do" for each. It re-checks every 15 seconds.
+- **Update everything.** One button refreshes prices, news impact and IPO data. If the data is stale when you open Today, it does this by itself, at most once every 20 minutes.
+- **Scheduler on by default.** Background jobs now run unless you set `SCHEDULER_ENABLED=false` in `.env`.
+
+### Try it
+
+1. Open the app: you land on Today. Press **Update now** and watch the tray.
+2. Open **Setup check** and follow the first red or amber item.
+3. Add a holding on My investments and come back: the headline and the steps change.
+
+### How it works (engineering view)
+
+- `app/today.py` aggregates existing services (`portfolio.summarize`, the news-impact "mine" list, the portfolio check-up, IPO lists) into one JSON for `GET /today`. "Steps" are derived rules with a level (fix, todo, look, info, ok).
+- **Freshness.** Newest daily price among tracked symbols is compared with the last completed NSE session; news older than 4 hours counts as stale.
+- **Setup check.** `GET /setup/check` inspects the database, the stored provider health (no network call), the scheduler flag, holidays and optional keys. The extension is "checked in" when it last polled `/swing/browser/next`.
+- **Refresh.** `POST /today/refresh` runs a tracked job (`refresh_all`) with stages prices, news, IPO lists and GMP. Each stage is wrapped so one failure does not stop the rest.
+- **Tests** never start background jobs (`conftest.py` sets `SCHEDULER_ENABLED=false`).
+
+### How far to trust it
+
+- "Fresh" depends on free sources (Yahoo, Google News) that may be down; the Setup check shows the last error.
+- The step list is simple rules, not advice. Not yet done: one-click Windows start, alerts and backups (see `docs/ROADMAP.md`).
+
+---
+
+## Phase 16: news impact and grouped pages
 
 > **Tour:** open the **Tour** menu and pick "Phase 16". A way to ask "who is exposed to this news?", never advice.
 

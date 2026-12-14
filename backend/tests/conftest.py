@@ -1,3 +1,6 @@
+import os
+
+os.environ.setdefault("SCHEDULER_ENABLED", "false")      # tests never start background jobs
 import numpy as np
 import pandas as pd
 import pytest

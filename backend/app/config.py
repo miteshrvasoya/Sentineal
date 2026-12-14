@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     llm_daily_usd_budget: float = 1.0
     llm_enable_forward_only_features: bool = True
 
-    # Background scheduler (off by default: it makes network calls and may use LLM budget).
+    # Background scheduler (on by default; it makes network calls and may use the free LLM budget).
     # Swing module (social calls): collectors and capture
     swing_list_url: str = ""            # the private X List the logged-in browser collector reads
     swing_headless: bool = False        # visible-but-minimised is less likely to be flagged than headless
@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     ipo_x_enabled: bool = False         # let the logged-in browser search X for each IPO (one search per run, shares the swing safety limits)
     swing_ingest_token: str = ""        # optional shared secret for the extension
 
-    scheduler_enabled: bool = False
+    scheduler_enabled: bool = True          # prices, news, IPOs and holdings refresh by themselves while the app runs (SCHEDULER_ENABLED=false turns it off)
     scheduler_retrain: bool = False
     scheduler_models: str = "lgbm,logit,arima,garch"
     scheduler_tick_seconds: int = 60

@@ -23,6 +23,7 @@ from app.api.routes_pulse import router as pulse_router
 from app.api.routes_scheduler import router as scheduler_router
 from app.api.routes_screener import router as screener_router
 from app.api.routes_swing import router as swing_router
+from app.api.routes_today import router as today_router
 from app.config import get_settings
 from app.data import db
 
@@ -74,6 +75,7 @@ def create_app() -> FastAPI:
     app.include_router(swing_router)
     app.include_router(ipo_router)
     app.include_router(pulse_router)
+    app.include_router(today_router)
     return app
 
 

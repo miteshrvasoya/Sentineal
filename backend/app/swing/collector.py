@@ -184,6 +184,8 @@ def browser_next(db, now: datetime | None = None) -> dict[str, Any]:  # type: ig
     now = now or datetime.now(cal.IST)
     s = get_settings()
     st = load_state()
+    st["browser_seen"] = int(now.timestamp())                 # the extension asked: lets the setup check say it is installed and syncing
+    save_state(st)
     task = st.get("browser_task")
     if task and now.timestamp() - task["issued"] < TASK_TTL:
         return {"task": None, "reason": "A page is still being read."}

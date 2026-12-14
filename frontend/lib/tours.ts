@@ -30,7 +30,25 @@ const NOTE = "Appears after you run a screen.";
 
 const RAW_TOURS: TourDef[] = [
   {
-    id: "phase-16", phase: "Phase 16", title: "News impact: who gets helped or hurt?", isNew: true, advanced: false, simple: false,
+    id: "phase-17", phase: "Phase 17", title: "Today page, setup check and automatic refresh", isNew: true, advanced: false, simple: false,
+    blurb: "One page that says what happened to your money today and what to do next, a plain checklist of what works, and data that keeps itself fresh.",
+    steps: [
+      { title: "One page to start the day", body: "Until now you had to visit many pages. Today pulls the important parts together: your money, news touching your stocks, things to look at, open IPOs and whether the data is fresh. The app opens here the first time you visit." },
+      { route: "/today", target: "today-refresh", title: "Update everything", body: "One button refreshes prices, news and IPO data in turn. A failure in one source does not stop the others. Progress shows in the tray at the bottom right." },
+      { route: "/today", target: "today-fresh", title: "Is the data fresh?", body: "Shows the date of the newest prices, how long ago news was read and whether the market is open. Orange means out of date. If it is stale when you open the page, it updates by itself (at most once every 20 minutes)." },
+      { route: "/today", target: "today-headline", title: "The headline", body: "Your total worth and how much it moved today, in one sentence.", note: "Appears once you have added holdings." },
+      { route: "/today", target: "today-steps", title: "What to do next", body: "A short list ordered by importance: fix setup problems, update stale data, then things to look at (for example one stock being most of your portfolio, or news that may affect a holding). Red or amber ones come first." },
+      { route: "/today", target: "today-money", title: "Your money", body: "Worth today, today's change, profit or loss so far and the biggest movers, for everyone in the family.", note: "Appears once you have added holdings." },
+      { route: "/today", target: "today-news", title: "News that may affect you", body: "The same impact cards as News & markets, limited to your stocks.", note: "Appears when news touches one of your stocks." },
+      { route: "/today", target: "today-ipos", title: "IPOs open or coming", body: "Open and upcoming IPOs with closing date, price band and grey market premium. Read the subscription and GMP before deciding.", note: "Appears when IPOs are open or coming." },
+      { route: "/setup", target: "setup-summary", title: "Setup check", body: "A plain list of what works and what does not, with what to do about each. It re-checks every 15 seconds, so fix an item and watch it turn green." },
+      { route: "/setup", target: "setup-required", title: "Needed items", body: "Database, prices, Yahoo, news, automatic refresh and holidays. Without these the numbers will be missing or old." },
+      { route: "/setup", target: "setup-optional", title: "Optional extras", body: "IPO data, AI explanations, Angel One and the Chrome extension. The app works without them." },
+      { title: "That is Phase 17", body: "The automatic refresh scheduler is now on by default. Set SCHEDULER_ENABLED=false in .env to turn it off." },
+    ],
+  },
+  {
+    id: "phase-16", phase: "Phase 16", title: "News impact: who gets helped or hurt?", advanced: false, simple: false,
     blurb: "Headlines about the economy and the world, sorted into themes, linked to the companies they usually affect, and grouped pages so related things sit together.",
     steps: [
       { title: "News that moves other companies", body: "A trade deal, a weaker rupee, dearer oil, a rate cut: none of these name your stock, yet each can help or hurt it. This page reads market-wide headlines, sorts them into themes, and shows which kinds of companies each theme usually affects.\n\nIt is a rule of thumb you can read and edit, not a forecast." },

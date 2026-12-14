@@ -132,6 +132,10 @@ Endpoints: `POST /ai/analyst/{symbol}`, `POST /ai/explain-model/{symbol}`, `POST
 
 `POST /swing/ingest`, `GET /swing/overview|feed|author/{handle}|stock/{symbol}|mine`, `PATCH|DELETE /swing/author/{handle}`, `POST /swing/recompute`, `GET /swing/collector/status`, `POST /swing/collector/run`, `POST /swing/collector/forget-session`. Tables (migration 0004): `signal_authors`, `signals`, `signal_calls`, `call_outcomes`. Frontend: `/swing`, `/swing/author/{handle}`, Swing calls tab on stocks. Scheduler jobs `swing_collect` (every 30 min, only if `SWING_LIST_URL` is set) and `swing_outcomes`. Make targets: `swing-install`, `swing-login`, `swing-collect`, `swing-test`. Chat tool `swing_mentions`.
 
+## Phase 17: Today, setup check, refresh (`app/today.py`)
+
+`GET /today` (money, news on holdings, steps, IPOs, freshness), `GET /setup/check` (checks with ok/warn/fail, fix text, optional flag), `POST /today/refresh` (tracked job `refresh_all`: prices, news, IPO lists and GMP, each stage isolated). Pages `/today` (first-visit landing, auto-refresh when stale, at most every 20 min) and `/setup`. The scheduler is on by default (`SCHEDULER_ENABLED=false` to disable). The extension's last poll is stored as `browser_seen`.
+
 ## Phase 16: news impact (`app/pulse/`, `config/impact.yaml`)
 
 `GET /pulse?days=&top=` (themes with headlines and net direction, `benefit`, `hurt`, `mine`, `articles`), `POST /pulse/refresh?force=` (20-minute throttle unless forced; tracked job `pulse_refresh`), `GET /pulse/stock/{symbol}` (its exposure tags). `GET /pulse/search?q=` (company or sector, live fallback, remembers new companies). Tables `market_news` (0009) and `pulse_stocks` (0010). Sectors for unlisted companies come from `name_rules` in the yaml; refresh also runs live sector discovery. Scheduler job `pulse_news` (hourly). The yaml file is re-read on restart; tags, themes, sector defaults and per-company overrides are all in it.

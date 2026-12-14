@@ -147,6 +147,9 @@ export const api = {
   swingCollect: () => post<{ id: string; status: string }>("/swing/collector/run"),
   swingForget: () => post<{ forgotten: boolean }>("/swing/collector/forget-session"),
   pulse: (days = 3) => get<Pulse>(`/pulse?days=${days}`),
+  today: () => get<Today>("/today"),
+  setupCheck: () => get<SetupCheck>("/setup/check"),
+  refreshAll: () => post<Record<string, unknown>>("/today/refresh"),
   pulseSearch: (q: string, days = 3) => get<PulseSearch>(`/pulse/search?q=${encodeURIComponent(q)}&days=${days}`),
   pulseRefresh: (force = true) => post<{ skipped?: boolean; message?: string; new?: number; with_themes?: number; errors?: number }>(`/pulse/refresh?force=${force}`),
   ipoOverview: (years = 2) => get<IpoOverview>(`/ipo/overview?years=${years}`),
@@ -515,3 +518,14 @@ export type Pulse = { days: number; n_articles: number; drivers: PulseDriver[]; 
   articles: { title: string; url: string; source: string; published_at: number; sentiment: number; drivers: { id: string; label: string; dir: number }[] }[] };
 export type PulseSearch = { query: string; sector: string | null; sector_peers: PulseStock[]; drivers: { id: string; label: string; read: string }[];
   results: { symbol: string; name: string; sector: string; exchange: string; live: boolean; scored: boolean; stock: PulseStock | null; owned: boolean; watched: boolean; tags: { tag: string; weight: number; meaning: string }[] }[] };
+
+export type Today = {
+  headline: string; empty: boolean; summary: Portfolio["summary"];
+  movers: { symbol: string; name: string; day_change: number; day_change_pct: number | null }[];
+  news: PulseStock[]; checkup: PfCheck[];
+  ipos: { id: number; name: string; status: string; open_date: string | null; close_date: string | null; price_hi: number | null; gmp: number | null; sub_total: number | null }[];
+  steps: { level: "todo" | "fix" | "info" | "look" | "ok"; title: string; text: string; href: string }[];
+  fresh: { prices_as_of: string | null; prices_expected: string; prices_stale: boolean; news_ago: string; news_stale: boolean; ipo_ago: string; stale: boolean };
+  setup: { problems: number; ready: boolean }; market: { open: boolean; [k: string]: unknown };
+};
+export type SetupCheck = { checks: { id: string; title: string; status: "ok" | "warn" | "fail"; message: string; fix: string; optional: boolean }[]; problems: number; ready: boolean; first_problem: string; optional_missing: number };

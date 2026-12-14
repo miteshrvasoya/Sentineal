@@ -61,7 +61,7 @@ Review after Phase 16. Ordered by how much each item helps someone new to tradin
 
 ## Suggested order
 
-1. Today screen, setup wizard, Windows start, scheduler on by default (A1-A4).
+1. ~~Today screen, setup check, scheduler on by default (A1, A2, A4)~~ done in Phase 17; Windows one-click start (A3) is still open.
 2. Benchmark vs index, alerts, source health, backups (B9, B6, D19, D22).
 3. Paper trading and decision journal (B11, B12), the best learning tools.
 4. Validate the News impact map (C13) before trusting it, then better sectors and sources (C14-C16).

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { useMode } from "@/lib/mode";
 import MarketBar from "./MarketBar";
 import SearchBox from "./SearchBox";
@@ -13,6 +14,7 @@ const link = "text-sm font-medium hover:underline";
 
 /** Related pages live under one heading; the tabs under the header show the others in the group. */
 const GROUPS = [
+  { label: "Today", href: "/today", paths: ["/today", "/setup"] },
   { label: "My investments", href: "/", paths: ["/"] },
   { label: "News & markets", href: "/pulse", paths: ["/pulse", "/briefing", "/market", "/screener"] },
   { label: "Ideas", href: "/discover", paths: ["/discover", "/swing", "/ipo"] },
@@ -29,6 +31,9 @@ const TABS: { paths: string[]; tabs: { label: string; href: string; advanced?: b
     { label: "Find stocks", href: "/discover", hint: "Short and long term ideas" },
     { label: "Swing calls", href: "/swing", hint: "Calls posted on X, tested" },
     { label: "IPOs", href: "/ipo", hint: "GMP, subscription and buzz" }] },
+  { paths: ["/today", "/setup"], tabs: [
+    { label: "Today", href: "/today", hint: "What matters now" },
+    { label: "Setup check", href: "/setup", hint: "What is working and what is not" }] },
   { paths: ["/learn", "/guide"], tabs: [
     { label: "Lessons", href: "/learn", hint: "Plain-language lessons" },
     { label: "Guide", href: "/guide", advanced: true, hint: "What every phase does" }] },
@@ -54,10 +59,18 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const { mode, setMode } = useMode();
   const simple = mode === "simple";
   const path = usePathname() ?? "/";
+  const router = useRouter();
+  useEffect(() => {   // the first page of a visit is Today; links to "/" from inside the app still open the portfolio
+    try {
+      const first = !sessionStorage.getItem("ql-visited");
+      sessionStorage.setItem("ql-visited", "1");
+      if (first && window.location.pathname === "/" && !window.location.search) router.replace("/today");
+    } catch { /* storage blocked: stay where we are */ }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="flex min-h-screen flex-col">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 px-4 py-2 dark:border-slate-800">
-        <Link href="/" className="text-lg font-bold">Quant<span className="text-indigo-500">Lens</span></Link>
+        <Link href="/today" className="text-lg font-bold">Quant<span className="text-indigo-500">Lens</span></Link>
         <SearchBox />
         <nav aria-label="Main" className="flex flex-wrap items-center gap-x-4 gap-y-1" data-tour="main-nav">
           {GROUPS.map((g) => {
