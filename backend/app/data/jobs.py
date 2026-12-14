@@ -37,7 +37,7 @@ def _update(db_factory: Callable, jid: str, **fields: Any) -> None:  # type: ign
 LABELS = {
     "discover_load": "Loading stocks for ideas", "model_run": "Running forecast models", "swing_collect": "Reading X (swing calls)", "ipo_sync": "Updating IPOs and GMP",
     "ipo_backfill": "Filling IPO history", "ipo_x": "Searching X for an IPO", "ipo_refresh": "Refreshing an IPO", "broker_sync": "Syncing Angel One holdings",
-    "portfolio_refresh": "Refreshing prices for your stocks", "swing_recompute": "Re-reading swing posts and prices", "family_sync": "Syncing family holdings",
+    "portfolio_refresh": "Refreshing prices for your stocks", "swing_recompute": "Re-reading swing posts and prices", "family_sync": "Syncing family holdings", "pulse_refresh": "Reading market news",
 }
 
 

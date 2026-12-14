@@ -19,6 +19,7 @@ from app.api.routes_llm import router as llm_router
 from app.api.routes_models import router as models_router
 from app.api.routes_news import router as news_router
 from app.api.routes_portfolio import router as portfolio_router
+from app.api.routes_pulse import router as pulse_router
 from app.api.routes_scheduler import router as scheduler_router
 from app.api.routes_screener import router as screener_router
 from app.api.routes_swing import router as swing_router
@@ -72,6 +73,7 @@ def create_app() -> FastAPI:
     app.include_router(broker_router)
     app.include_router(swing_router)
     app.include_router(ipo_router)
+    app.include_router(pulse_router)
     return app
 
 

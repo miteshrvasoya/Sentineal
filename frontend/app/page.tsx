@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import AngelOneCard from "@/components/AngelOneCard";
 import FamilyBar from "@/components/FamilyBar";
+import StockImpact from "@/components/StockImpact";
 import { useMember } from "@/lib/member";
 import InteractiveChart, { type Marker } from "@/components/InteractiveChart";
 import SearchBox from "@/components/SearchBox";
@@ -214,6 +215,17 @@ function SwingMine() {
   );
 }
 
+/** News from the wider world that may affect the stocks you own or watch. Detail lives on the News impact page. */
+function NewsAffecting() {
+  const q = useQuery({ queryKey: ["pulse", 3], queryFn: () => api.pulse(3), retry: false });
+  const mine = q.data?.mine ?? [];
+  if (!mine.length) return null;
+  return (
+    <section data-tour="pf-news" className={card}><div className="mb-2 flex items-center gap-2"><h2 className="text-base font-semibold">News that may affect your stocks</h2><Link href="/pulse" className="ml-auto text-sm text-indigo-600 hover:underline dark:text-indigo-300">All news impact →</Link></div>
+      <div className="grid gap-2 lg:grid-cols-2">{mine.slice(0, 4).map((s) => <StockImpact key={s.symbol} s={s} />)}</div></section>
+  );
+}
+
 function Welcome() {
   return (
     <section className={`${card} space-y-3`} data-tour="pf-welcome">
@@ -253,6 +265,7 @@ function Home() {
       {pf.error && <p role="alert" className="text-sm text-red-600">{(pf.error as Error).message}</p>}
       {pf.data?.empty && <Welcome />}
       {pf.data && !pf.data.empty && <Dashboard p={pf.data} member={member} />}
+      {pf.data && !pf.data.empty && <NewsAffecting />}
       {pf.data && !pf.data.empty && <HoldingsReview />}
       <SwingMine />
       {pf.data && <AngelOneCard compact={!pf.data.empty} onlyCount={pf.data.broker?.only.length ?? 0} member={member} />}

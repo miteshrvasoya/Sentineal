@@ -30,7 +30,22 @@ const NOTE = "Appears after you run a screen.";
 
 const RAW_TOURS: TourDef[] = [
   {
-    id: "phase-15", phase: "Phase 15", title: "Subscription, GMP detail, progress, family and browser sync", isNew: true, advanced: false,
+    id: "phase-16", phase: "Phase 16", title: "News impact: who gets helped or hurt?", isNew: true, advanced: false, simple: false,
+    blurb: "Headlines about the economy and the world, sorted into themes, linked to the companies they usually affect, and grouped pages so related things sit together.",
+    steps: [
+      { title: "News that moves other companies", body: "A trade deal, a weaker rupee, dearer oil, a rate cut: none of these name your stock, yet each can help or hurt it. This page reads market-wide headlines, sorts them into themes, and shows which kinds of companies each theme usually affects.\n\nIt is a rule of thumb you can read and edit, not a forecast." },
+      { route: "/pulse", target: "main-nav", title: "Related pages are grouped", body: "The top bar now has a few groups: My investments, News & markets, Ideas, Ask and Learn. Inside a group, tabs under the bar switch between its pages (in Advanced view, News & markets also holds the daily briefing, market breadth and the screener; Ideas holds Find stocks, Swing calls and IPOs)." },
+      { route: "/pulse", target: "pulse-refresh", title: "Read the latest news", body: "Searches Google News (free, no key) for each theme and for general market news, scores the tone of each headline and files it under the themes it touches. With the scheduler on, this repeats every hour. A progress bar shows while it runs." },
+      { route: "/pulse", target: "pulse-themes", title: "What is in the news", body: "Each box is one theme with the headlines behind it. Events (a trade deal) take their direction from the tone of the headline; moving things (oil, the rupee, interest rates) from whether the headline says up or down. Older headlines count for less: half after a day and a half.", note: "Appears after the news has been read." },
+      { route: "/pulse", target: "pulse-mine", title: "Affecting your stocks", body: "Your holdings and watch list that today's themes touch. Open a card to see why: for example 'India and US trade talks helps because it earns a large part of its money from US clients', the rule behind it, and the headline.", note: "Appears when one of your stocks is touched." },
+      { route: "/pulse", target: "pulse-stocks", title: "May benefit and may be hurt", body: "Every mapped company ranked by the combined effect of all themes. Conflicting news cancels out. The same card shows the reasons, so you can disagree with the rule.", note: "Appears after the news has been read." },
+      { route: "/", target: "pf-news", title: "On My investments too", body: "The same cards for your own stocks appear on My investments, so you do not have to visit another page.", note: "Appears when one of your stocks is touched." },
+      { route: "/pulse", target: "pulse-how", title: "How far to trust it", body: "The link between a theme and a business is hand-written in config/impact.yaml. Only well-known companies are mapped. Tone scores can be wrong, and the price may already have moved. Use each card as a question to research." },
+      { title: "That is Phase 16", body: "Edit config/impact.yaml to add companies or change how strongly a theme matters; the page follows. Nothing here is advice." },
+    ],
+  },
+  {
+    id: "phase-15", phase: "Phase 15", title: "Subscription, GMP detail, progress, family and browser sync", advanced: false,
     blurb: "Subscription by investor group, a richer GMP chart and table, progress bars for background work, the whole family's investments, and using your own logged-in Chrome.",
     steps: [
       { title: "Four upgrades", body: "1. IPO subscription and a detailed GMP chart and table.\n2. A progress tray so you always know when something is running.\n3. Your whole family in one portfolio.\n4. Reading X through the Chrome you are already logged in to.\n\nNothing here is advice." },

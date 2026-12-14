@@ -252,6 +252,11 @@ def default_jobs(db_factory: Callable) -> list[JobSpec]:  # type: ignore[type-ar
         with db_factory() as db:
             return await svc.after_ingest(db, get_router())
 
+    async def pulse_news() -> dict:
+        from app.pulse import engine as pe
+        with db_factory() as db:
+            return await pe.refresh(db, 2)
+
     async def ipo_gmp() -> dict:
         from app.ipo import service as isvc
         with db_factory() as db:
@@ -290,6 +295,7 @@ def default_jobs(db_factory: Callable) -> list[JobSpec]:  # type: ignore[type-ar
         JobSpec("sync_holdings", "Sync my Angel One holdings", "Read your holdings from Angel One (read-only), then refresh prices for them. Skipped until Angel One is connected.", "every:120", sync_holdings),
         JobSpec("swing_collect", "Collect swing calls (logged-in browser)", "Read your private X List with the logged-in browser collector, politely (stops and backs off on any block).", "every:30", swing_collect,
                 enabled=bool(s.swing_list_url)),
+        JobSpec("pulse_news", "Market news impact", "Read market, economy and world headlines and work out which stocks they may help or hurt.", "every:60", pulse_news),
         JobSpec("ipo_gmp", "IPO list and GMP", "Read the IPO calendar and today's grey-market premium from the configured websites and keep a daily GMP history.", "every:180", ipo_gmp),
         JobSpec("ipo_backfill", "IPO history", "Fill prices and news for IPOs of the last two years, a small batch at a time.", "every:60", ipo_backfill),
         JobSpec("ipo_x", "Search X for IPOs", "Search X for one IPO with the logged-in browser (one search per run, shares the swing safety limits).", "every:60", ipo_x, enabled=s.ipo_x_enabled),

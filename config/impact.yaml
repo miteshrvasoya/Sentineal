@@ -1,0 +1,238 @@
+# News-impact map: which news themes ("drivers") move which kinds of companies ("exposure tags").
+# This is a transparent rule of thumb written by hand, NOT a measured relationship. Edit freely.
+#
+#   driver.kind  event     the headline's tone gives the direction (positive news = positive effect)
+#                variable  the headline says whether the thing went up or down (crude rises, rupee falls, rates cut)
+#   driver.effects  tag -> how a "good news" (event) or an "increase" (variable) changes that kind of company, -1 to +1
+#   stock tags   how strongly a company has that exposure, 0 to 1 (sector defaults first, then per-company overrides)
+
+tags:
+  us_revenue:       "earns a large part of its money from US clients"
+  us_it:            "sells IT services mostly to US companies"
+  pharma_us:        "sells generic medicines in the US"
+  export_general:   "sells a good share of its products abroad"
+  usd_cost:         "pays many of its costs in dollars (fuel, leases, imports)"
+  import_heavy:     "imports much of what it needs"
+  crude_input:      "uses crude oil or its products as a big input cost"
+  crude_producer:   "earns more when crude oil prices are high"
+  rate_sensitive:   "demand or profit depends on interest rates (loans, housing, vehicles)"
+  fii_heavy:        "is widely held by foreign investors, so it moves with foreign money flows"
+  rural:            "depends on village and farm incomes"
+  domestic:         "depends on Indian household spending"
+  infra_capex:      "gets business when the government and companies build things"
+  defence:          "gets orders from the defence ministry"
+  metals_price:     "earns more when metal prices rise"
+  metals_input:     "uses steel, aluminium or copper as a big input"
+  telecom:          "is affected by phone tariffs and spectrum rules"
+  gold_fin:         "lends against gold"
+  electronics:      "makes or assembles electronics"
+  broad_market:     "moves with the overall market"
+
+drivers:
+  - id: india_us_trade
+    label: India and US trade talks
+    kind: event
+    query: India US trade deal tariffs
+    match: ['india.{0,40}(\bus\b|u\.s\.|american|united states|washington)', '(\bus\b|u\.s\.|trump).{0,40}india', 'trump.{0,30}tariff']
+    effects: {us_revenue: 1.0, us_it: 0.6, pharma_us: 0.6, export_general: 0.8}
+    why: "A better India-US trade relationship helps companies that sell to the US; a worse one hurts them."
+  - id: us_tariffs_global
+    label: US tariffs and trade barriers
+    kind: event
+    query: US tariffs imports exporters
+    match: ['tariff', 'trade war', 'import dut(y|ies)']
+    effects: {export_general: 0.8, us_revenue: 0.6}
+    why: "Tariffs raise the price of goods sold into the US, which hurts exporters."
+  - id: india_trade_pacts
+    label: India free trade agreements
+    kind: event
+    query: India free trade agreement UK EU
+    match: ['free trade (agreement|pact)', '\bFTA\b', 'trade (pact|agreement|deal)']
+    effects: {export_general: 1.0, domestic: -0.1}
+    why: "Free trade agreements cut duties on Indian exports."
+  - id: us_it_visa_spending
+    label: US tech spending and visas
+    kind: event
+    query: H-1B visa IT services US tech spending
+    match: ['h-?1b', 'visa', 'it services', 'tech spending', 'outsourc']
+    effects: {us_it: 1.0}
+    why: "Indian IT firms live off US companies' tech budgets and the ability to send staff."
+  - id: us_economy
+    label: US economy and the Fed
+    kind: event
+    query: US economy Federal Reserve rate decision
+    match: ['\bfed\b', 'federal reserve', 'wall street', 'us economy', 'us (jobs|gdp|inflation)', 'nasdaq', 'recession']
+    effects: {us_revenue: 0.5, us_it: 0.6, fii_heavy: 0.6, broad_market: 0.5}
+    why: "A healthy US helps Indian exporters, and easier US money brings foreign investors to India."
+  - id: usd_inr
+    label: Rupee against the dollar
+    kind: variable
+    query: rupee dollar exchange rate
+    match: ['rupee', 'usd/inr', 'dollar index']
+    up: ['falls', 'fell', 'weakens', 'weaker', 'slumps', 'slips', 'drops', 'record low', 'declines', 'tumbles', 'sinks']       # the dollar gets dearer
+    down: ['gains', 'gained', 'strengthens', 'stronger', 'rises', 'rose', 'rallies', 'recovers', 'climbs', 'jumps', 'appreciates']
+    effects: {us_revenue: 0.7, us_it: 0.5, pharma_us: 0.5, export_general: 0.6, import_heavy: -0.7, usd_cost: -0.7, crude_input: -0.3}
+    why: "A weaker rupee lifts what exporters earn abroad and raises the cost of imports and dollar bills."
+  - id: crude_oil
+    label: Crude oil prices
+    kind: variable
+    query: crude oil prices Brent
+    match: ['crude', 'brent', 'oil prices?', 'opec']
+    up: ['rises', 'rose', 'surges', 'jumps', 'climbs', 'higher', 'spikes', 'gains', 'rallies', 'hits']
+    down: ['falls', 'fell', 'slips', 'drops', 'declines', 'lower', 'tumbles', 'slumps', 'eases', 'cools']
+    effects: {crude_input: -1.0, usd_cost: -0.5, crude_producer: 0.8, domestic: -0.2}
+    why: "India imports most of its oil: dearer crude raises costs for airlines, paints, tyres and chemicals and helps oil producers."
+  - id: rbi_rates
+    label: RBI and interest rates
+    kind: variable
+    query: RBI repo rate monetary policy
+    match: ['\brbi\b', 'repo rate', 'rate (cut|hike)', 'monetary policy', 'interest rates?']
+    up: ['hike', 'hikes', 'raises', 'raised', 'increase', 'higher', 'tighten', 'hawkish']
+    down: ['cut', 'cuts', 'lowers', 'lowered', 'reduces', 'reduce', 'eases', 'dovish', 'slash']
+    effects: {rate_sensitive: -1.0, fii_heavy: -0.2, broad_market: -0.3}
+    why: "Higher rates make loans dearer, which slows housing, vehicle and lending businesses."
+  - id: inflation
+    label: Inflation and food prices
+    kind: variable
+    query: India inflation CPI food prices
+    match: ['inflation', '\bcpi\b', 'food prices', 'wholesale price']
+    up: ['rises', 'rose', 'surges', 'jumps', 'higher', 'accelerates', 'spikes', 'climbs']
+    down: ['falls', 'fell', 'eases', 'cools', 'lower', 'softens', 'declines', 'slows']
+    effects: {domestic: -0.4, rural: -0.3, rate_sensitive: -0.4}
+    why: "Rising prices squeeze household budgets and make rate cuts less likely."
+  - id: monsoon_rural
+    label: Monsoon and rural demand
+    kind: event
+    query: monsoon rainfall kharif rural demand India
+    match: ['monsoon', 'rainfall', 'kharif', 'rabi', 'rural demand', 'farm income']
+    effects: {rural: 1.0, domestic: 0.3}
+    why: "A good monsoon raises farm incomes, which lifts tractors, two-wheelers, fertilisers and everyday goods."
+  - id: budget_capex
+    label: Budget and government spending
+    kind: event
+    query: India budget capex infrastructure spending
+    match: ['budget', 'capex', 'infrastructure (spending|push|project)', 'government spending', 'pli scheme']
+    effects: {infra_capex: 1.0, defence: 0.4, domestic: 0.3, broad_market: 0.3}
+    why: "Government building and spending flows to construction, cement, power and capital goods firms."
+  - id: defence_orders
+    label: Defence orders and policy
+    kind: event
+    query: defence ministry order contract India
+    match: ['defence', 'defense', '\bhal\b', 'drdo', 'missile', 'warship']
+    effects: {defence: 1.0}
+    why: "Defence companies earn from government orders and indigenisation policy."
+  - id: metals_prices
+    label: Steel, copper and aluminium prices
+    kind: variable
+    query: steel aluminium copper prices China demand
+    match: ['steel', 'aluminium', 'aluminum', 'copper', 'iron ore', 'zinc']
+    up: ['rises', 'rose', 'surges', 'jumps', 'higher', 'rallies', 'climbs', 'gains']
+    down: ['falls', 'fell', 'drops', 'lower', 'slumps', 'declines', 'tumbles', 'weak']
+    effects: {metals_price: 1.0, metals_input: -0.6}
+    why: "Metal producers earn more when prices rise; carmakers and builders pay more."
+  - id: pharma_regulation
+    label: US FDA and drug pricing
+    kind: event
+    query: USFDA warning letter approval generic drug pricing
+    match: ['usfda', '\bfda\b', 'warning letter', 'drug pricing', 'generic', 'anda']
+    effects: {pharma_us: 1.0}
+    why: "US approvals, plant inspections and price caps decide how much Indian drug makers earn in the US."
+  - id: fii_flows
+    label: Foreign investor buying and selling
+    kind: event
+    query: FII FPI flows Indian stocks
+    match: ['\bfiis?\b', '\bfpis?\b', 'foreign (investors|institutional|portfolio)']
+    effects: {fii_heavy: 1.0, broad_market: 0.6}
+    why: "Large foreign buying lifts the big, widely held stocks first; selling hits them first."
+  - id: geopolitics
+    label: War and geopolitical tension
+    kind: event
+    query: Middle East war Red Sea Iran Israel markets
+    match: ['\bwar\b', 'israel', '\biran\b', 'red sea', 'ukraine', 'ceasefire', 'sanctions', 'geopolitic']
+    effects: {broad_market: 0.8, crude_input: 0.5, crude_producer: -0.3, defence: -0.4}
+    why: "Good news here (peace, ceasefire) lowers oil and risk; bad news does the opposite."
+  - id: electronics_semis
+    label: Electronics and semiconductors
+    kind: event
+    query: India semiconductor electronics manufacturing PLI
+    match: ['semiconductor', 'electronics manufactur', 'chip (plant|fab)', 'apple', 'iphone']
+    effects: {electronics: 1.0, import_heavy: 0.2}
+    why: "Government support and global supply shifts decide who builds electronics in India."
+  - id: telecom_policy
+    label: Telecom tariffs and spectrum
+    kind: event
+    query: telecom tariff hike spectrum auction India
+    match: ['telecom', 'tariff hike', 'spectrum', 'jio', 'airtel', 'vodafone idea']
+    effects: {telecom: 1.0}
+    why: "Tariff hikes raise phone companies' revenue per user; heavy spectrum costs lower it."
+  - id: gold_prices
+    label: Gold prices
+    kind: variable
+    query: gold price India
+    match: ['gold (price|rate)s?', '\bgold\b.{0,15}(hits|record|falls|rises)']
+    up: ['rises', 'rose', 'surges', 'jumps', 'record', 'higher', 'climbs', 'hits']
+    down: ['falls', 'fell', 'drops', 'lower', 'slumps', 'declines', 'tumbles', 'slips']
+    effects: {gold_fin: 0.7}
+    why: "Gold-loan lenders hold gold as security, so higher gold prices make their loans safer and larger."
+  - id: gst_consumption
+    label: GST and consumer demand
+    kind: event
+    query: GST rate cut consumption demand India
+    match: ['\bgst\b', 'consumption', 'festive demand', 'consumer demand']
+    effects: {domestic: 1.0, rural: 0.3, rate_sensitive: 0.2}
+    why: "Lower taxes and strong demand lift sales of everyday goods, vehicles and appliances."
+
+# default exposures by the sector labels used in data/symbols.csv and data/popular.csv
+sectors:
+  IT:             {us_revenue: 0.9, us_it: 1.0, fii_heavy: 0.6}
+  Pharma:         {pharma_us: 0.8, us_revenue: 0.6, export_general: 0.5}
+  Healthcare:     {domestic: 0.5}
+  Banks:          {rate_sensitive: 0.5, fii_heavy: 1.0, domestic: 0.4}
+  Financials:     {rate_sensitive: 0.9, fii_heavy: 0.6, domestic: 0.4}
+  Insurance:      {rate_sensitive: 0.3, fii_heavy: 0.5, domestic: 0.4}
+  Auto:           {rate_sensitive: 0.7, domestic: 0.6, rural: 0.4, metals_input: 0.6, crude_input: 0.2}
+  FMCG:           {rural: 0.6, domestic: 0.8, crude_input: 0.3}
+  Consumer:       {domestic: 0.9, rural: 0.3, rate_sensitive: 0.3}
+  Energy:         {crude_producer: 0.4, broad_market: 0.4}
+  Metals:         {metals_price: 1.0, export_general: 0.4, fii_heavy: 0.3}
+  Telecom:        {telecom: 1.0, usd_cost: 0.3}
+  Power:          {infra_capex: 0.5, domestic: 0.3}
+  Infrastructure: {infra_capex: 1.0, rate_sensitive: 0.4, metals_input: 0.4}
+  Cement:         {infra_capex: 0.7, crude_input: 0.4, rate_sensitive: 0.3, domestic: 0.4}
+  Chemicals:      {crude_input: 0.7, export_general: 0.6, import_heavy: 0.3}
+  Defence:        {defence: 1.0, infra_capex: 0.3}
+  Realty:         {rate_sensitive: 1.0, domestic: 0.5, metals_input: 0.3}
+  Aviation:       {crude_input: 1.0, usd_cost: 0.9, domestic: 0.5}
+  Conglomerate:   {crude_producer: 0.4, telecom: 0.3, domestic: 0.4, broad_market: 0.5}
+  Services:       {domestic: 0.5}
+
+# per-company adjustments (added to / replacing the sector default for that tag)
+stocks:
+  ONGC:       {crude_producer: 1.0, crude_input: 0.0}
+  OIL:        {crude_producer: 1.0, crude_input: 0.0}
+  IOC:        {crude_input: 0.9, crude_producer: 0.0}
+  BPCL:       {crude_input: 0.9, crude_producer: 0.0}
+  HINDPETRO:  {crude_input: 0.9, crude_producer: 0.0}
+  ASIANPAINT: {crude_input: 1.0, domestic: 0.8}
+  BERGEPAINT: {crude_input: 1.0, domestic: 0.8}
+  INDIGO:     {crude_input: 1.0, usd_cost: 1.0}
+  MUTHOOTFIN: {gold_fin: 1.0, rate_sensitive: 0.4}
+  MANAPPURAM: {gold_fin: 1.0, rate_sensitive: 0.4}
+  TITAN:      {domestic: 0.8, gold_fin: -0.3}
+  TATAMOTORS: {export_general: 0.7, us_revenue: 0.4, rate_sensitive: 0.6}
+  BAJAJ-AUTO: {export_general: 0.5}
+  MARUTI:     {export_general: 0.3}
+  DIXON:      {electronics: 1.0, import_heavy: 0.5}
+  KAYNES:     {electronics: 1.0}
+  TCS:        {us_it: 1.0, us_revenue: 0.9}
+  INFY:       {us_it: 1.0, us_revenue: 0.9}
+  WIPRO:      {us_it: 0.9, us_revenue: 0.8}
+  HCLTECH:    {us_it: 0.9, us_revenue: 0.8}
+  SUNPHARMA:  {pharma_us: 0.8, us_revenue: 0.5}
+  DRREDDY:    {pharma_us: 1.0, us_revenue: 0.7}
+  CIPLA:      {pharma_us: 0.7, us_revenue: 0.4}
+  HAL:        {defence: 1.0}
+  BEL:        {defence: 1.0}
+  SBIN:       {rate_sensitive: 0.5, infra_capex: 0.3}
+  HDFCBANK:   {fii_heavy: 1.0}
+  RELIANCE:   {crude_producer: 0.4, telecom: 0.4, domestic: 0.4}

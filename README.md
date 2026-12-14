@@ -28,6 +28,8 @@ Open the app and you land on **My investments** in **Simple** view: add what you
 
 **Angel One (optional, read-only):** put your SmartAPI details in `.env` (see the Angel One card in the app) to import your holdings automatically; every screen then includes the stocks you own.
 
+**News impact:** market-wide headlines sorted into themes (trade deals, oil, rupee, rates, monsoon...) and mapped, by an editable rule file `config/impact.yaml`, to the companies they may help or hurt, with reasons. Related pages now sit together under five top-bar groups with shared tabs.
+
 **Family portfolio:** add family members on My investments and view everyone together or one person at a time; each can have their own read-only Angel One keys in `.env` (`ANGEL_<KEYWORD>_API_KEY`, `_CLIENT_CODE`, `_PIN`, `_TOTP_SECRET`).
 
 **Progress tray:** every background job (collectors, syncs, refreshes, scheduler runs) shows a progress bar at the bottom right.

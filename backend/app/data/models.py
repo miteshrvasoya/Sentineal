@@ -332,6 +332,20 @@ class IpoSub(Base):
     source: Mapped[str] = mapped_column(String(40), default="")
 
 
+class MarketNews(Base):
+    """A market, economy or world headline, and which news themes ("drivers") it touches and in which direction."""
+    __tablename__ = "market_news"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    url_hash: Mapped[str] = mapped_column(String(16), unique=True)
+    title: Mapped[str] = mapped_column(Text, default="")
+    url: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(String(60), default="")
+    published_at: Mapped[int] = mapped_column(BigInteger, index=True)
+    fetched_at: Mapped[int] = mapped_column(BigInteger, default=0)
+    sentiment: Mapped[float] = mapped_column(Float, default=0.0)
+    hits: Mapped[str] = mapped_column(Text, default="[]")                    # JSON [{id, dir, strength}]
+
+
 class IpoPost(Base):
     __tablename__ = "ipo_posts"
     __table_args__ = (UniqueConstraint("ipo_id", "post_id", name="uq_ipo_post"),)

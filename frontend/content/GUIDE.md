@@ -10,7 +10,8 @@ This table grows every phase. The newest row is on top.
 
 | Phase | Theme | One-line summary | Status |
 |---|---|---|---|
-| **15** | **IPO subscription and GMP detail, background progress bars, family portfolio, browser sync** | IPO subscription by investor group and day, a detailed GMP chart and data table, a progress tray for every background job, everyone in the family in one portfolio view, and capturing X through your own logged-in Chrome | **NEW** |
+| **16** | **News impact and grouped pages** | Market-wide headlines sorted into themes (trade deal, oil, rupee, rates, monsoon...), mapped to the companies they usually help or hurt, with reasons, plus related pages grouped under shared tabs | **NEW** |
+| 15 | IPO subscription and GMP detail, background progress bars, family portfolio, browser sync** | IPO subscription by investor group and day, a detailed GMP chart and data table, a progress tray for every background job, everyone in the family in one portfolio view, and capturing X through your own logged-in Chrome | done |
 | 14 | IPOs: GMP, buzz and what happened next | Current and past Indian IPOs with their grey market premium history, news and X posts, listing and later prices, company fundamentals, and a study of whether buzz, GMP and subscription related to listing gains | **NEW** |
 | 13 | Swing calls: did the price follow the post? | Capture stock calls from X (Chrome extension, logged-in browser, paste), extract entry/target/stop, then test what the price did next with fair controls, per-account verdicts and pump/illiquidity filters | done |
 | 12 | Angel One holdings, my stocks everywhere, interactive chart | Read-only import of your Angel One holdings, every screen and calculation includes the stocks you own, and a hover/drag/measure price chart with your trades marked | done |
@@ -68,7 +69,50 @@ Every phase has an **interactive tour** inside the app, so you can see what it a
 
 ---
 
-## Phase 15: subscription, GMP detail, progress bars, family portfolio, browser sync (NEW)
+## Phase 16: news impact and grouped pages (NEW)
+
+> **Tour:** open the **Tour** menu and pick "Phase 16". A way to ask "who is exposed to this news?", never advice.
+
+### What's new
+
+- **News impact page** (`/pulse`, under **News & markets**). It reads market-wide headlines, files each under the **themes** it touches (India-US trade, tariffs, trade pacts, US tech spending and visas, the US economy and the Fed, the rupee, crude oil, RBI rates, inflation, monsoon, budget and capex, defence orders, metal prices, US FDA, foreign investor flows, geopolitics, electronics, telecom, gold, GST), and shows which companies each theme may **help or hurt**, with a plain reason and the headline behind it. Your holdings and watch list are pulled to the top.
+- **Your example, worked through.** "India and US agree a trade deal" is positive news for the theme *India and US trade talks*. That theme helps companies tagged as earning money from the US (TCS, Infosys, generic drug makers...) and, less, exporters in general. So they appear under **May benefit**, with the explanation "helps because it earns a large part of its money from US clients". A bad headline flips the sign.
+- **Grouped pages.** The top bar has five groups (My investments, News & markets, Ideas, Ask, Learn) and tabs under it switch between related pages, instead of thirteen separate links. News & markets holds News impact, Briefing, Market and Screener (the last three in Advanced view); Ideas holds Find stocks, Swing calls and IPOs. Web addresses are unchanged. My investments also shows a short "News that may affect your stocks" card, so you rarely need to leave it.
+
+### Where to find it
+
+**News & markets** in the top bar; press **Read the latest news** the first time. The scheduler job `pulse_news` repeats it hourly when the scheduler is on.
+
+### Try it
+
+1. Open **News & markets**, press **Read the latest news** (progress shows bottom right).
+2. Open a card under **May be hurt** and read why.
+3. Open `config/impact.yaml`, change a company's exposure (say, `TCS: {us_it: 1.0}`), reload: the page follows with no restart.
+
+### How it works (engineering view)
+
+- **Fetch.** Google News RSS (keyless) is searched once per theme and for three broad market queries, de-duplicated by link, and stored in `market_news` (migration 0009) with the tone score (the same scorer as the IPO and news modules) and the matched themes.
+- **Classify.** Each theme has regular expressions that must match the headline. An **event** theme takes its direction from the tone (positive headline = positive for the effects listed). A **variable** theme (crude, rupee, rates, metals, gold, inflation) takes its direction from words such as "surges" or "cuts"; if the headline contains both kinds or neither, it is ignored rather than guessed.
+- **Map.** `config/impact.yaml` defines *tags* (for instance `us_revenue`, `crude_input`, `rate_sensitive`), what each theme does to each tag (-1 to +1), each sector's default tags and per-company overrides. A company's effect from a theme is the sum over tags of (theme effect on tag x company's tag weight).
+- **Score.** For each theme, headlines are added up as direction x strength x recency (half-life 36 hours). Company score = sum over themes of effect x theme total, squashed with tanh to -1..+1. Opposing headlines cancel. The result is a ranking with reasons, not a price forecast.
+- **UI.** `components/Shell.tsx` holds the group list and tab bar; `components/StockImpact.tsx` is the expandable card used on both pages.
+
+### Ideas explained
+
+- **Second-order effects.** News names one thing (an oil price) and moves others (airlines, paint companies). The tag map is a way to write that reasoning down so it can be applied to every headline, every day.
+- **Priced in.** Markets react fast. A headline you read may already be in the price, so this finds candidates to study, not trades to place.
+- **Event versus variable.** For a deal, the headline's tone is the signal; for oil or the rupee, the direction in the words matters, because "good news" for one company is bad for another.
+
+### How far to trust it
+
+- **The map is my judgement, not measured data.** Check it, and edit it. Whether these relations actually showed up in prices is not tested here (a future backtest could do that).
+- **Coverage.** Only companies with a sector in the app's lists (about 90 well-known ones) or an entry in the file are scored.
+- **I could not read Google News from my environment.** The reader is tested on a stand-in feed; if it returns nothing on your machine, press the button again and check your internet connection.
+- Tone scoring can mistake sarcasm or mixed headlines; the "unclear direction" rule skips many but not all of them. Nothing here is advice.
+
+---
+
+## Phase 15: subscription, GMP detail, progress bars, family portfolio, browser sync
 
 > **Tour:** open the **Tour** menu and pick "Phase 15". Four independent upgrades, each answering a request. Still research, never advice.
 

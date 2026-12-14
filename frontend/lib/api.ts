@@ -146,6 +146,8 @@ export const api = {
   swingCollector: () => get<SwingCollector>("/swing/collector/status"),
   swingCollect: () => post<{ id: string; status: string }>("/swing/collector/run"),
   swingForget: () => post<{ forgotten: boolean }>("/swing/collector/forget-session"),
+  pulse: (days = 3) => get<Pulse>(`/pulse?days=${days}`),
+  pulseRefresh: (force = true) => post<{ skipped?: boolean; message?: string; new?: number; with_themes?: number; errors?: number }>(`/pulse/refresh?force=${force}`),
   ipoOverview: (years = 2) => get<IpoOverview>(`/ipo/overview?years=${years}`),
   ipoStudy: (years = 2, segment = "all") => get<IpoStudy>(`/ipo/study?years=${years}&segment=${segment}`),
   ipo: (id: number) => get<IpoDetail>(`/ipo/${id}`),
@@ -502,3 +504,10 @@ export type IpoDetail = {
   fundamentals: { sector: string; ratios: Record<string, number | null>; piotroski: Record<string, unknown> | number | null; altman: Record<string, unknown> | number | null; stale_days: number; notes: string[] } | null;
 };
 export type IpoBackfill = { ipos: number; prices_added: number; news_fetched: number; errors: number; remaining_news: number; remaining_prices: number; done: boolean; seconds: number };
+
+export type PulseStock = { symbol: string; name: string; sector: string; score: number; label: string; owned: boolean; watched: boolean;
+  why: { driver: string; label: string; contribution: number; read: string; because: string; rule: string; headline: { title: string; url: string; source: string } | null }[] };
+export type PulseDriver = { id: string; label: string; kind: "event" | "variable"; why: string; n: number; net: number; up: number; down: number; read: string;
+  headlines: { title: string; url: string; source: string; dir: number; published_at: number }[] };
+export type Pulse = { days: number; n_articles: number; drivers: PulseDriver[]; benefit: PulseStock[]; hurt: PulseStock[]; mine: PulseStock[]; stocks_scored: number; last_fetch: number | null; note: string;
+  articles: { title: string; url: string; source: string; published_at: number; sentiment: number; drivers: { id: string; label: string; dir: number }[] }[] };
